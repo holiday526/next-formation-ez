@@ -3,6 +3,7 @@ import TeamSquadCollapse from "@/components/collapse/TeamSquadCollapse";
 import moment from "moment";
 import { useState } from "react";
 import { clsx } from "clsx";
+import DartsliveFormation from "@/components/formation/DartsliveFormation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,6 +18,12 @@ const geistMono = Geist_Mono({
 export default function Home() {
 
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleMemberUpdated = () => {
+    // Handle member update logic here
+    setRefreshKey(prevKey => prevKey + 1);
+  };
 
   return (
     <div
@@ -38,9 +45,10 @@ export default function Home() {
         <main className="flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           {
             currentLeague === 'DARTSLIVE' ? (<section className="mx-auto w-full max-w-7xl space-y-4">
-              <TeamSquadCollapse league={currentLeague} />
+              <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
+              <DartsliveFormation league={currentLeague} refreshKey={refreshKey} />
             </section>) : <section className="mx-auto w-full max-w-7xl space-y-4">
-              <TeamSquadCollapse league={currentLeague} />
+              <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
             </section>
           }
         </main>

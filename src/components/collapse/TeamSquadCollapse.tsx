@@ -9,9 +9,10 @@ import { ITeamMember, TLeague } from "@/types/team.type";
 
 interface TeamSquadCollapseProps {
   league: TLeague;
+  onMemberUpdated?: () => void;
 }
 
-const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
+const TeamSquadCollapse = ({ league, onMemberUpdated }: TeamSquadCollapseProps) => {
   const [loading, setLoading] = useState(true);
   const [teamMembersCount, setTeamMembersCount] = useState(0);
   const [teamMembers, setTeamMembers] = useState<ITeamMember[]>([]);
@@ -19,11 +20,13 @@ const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
   const onMemberAdded = () => {
     getTeamMembersCount({ league }).then(setTeamMembersCount);
     getTeamMembers({ league }).then(setTeamMembers);
+    onMemberUpdated?.();
   }
 
   const onMemberRemoved = () => {
     getTeamMembersCount({ league }).then(setTeamMembersCount);
     getTeamMembers({ league }).then(setTeamMembers);
+    onMemberUpdated?.();
   }
 
   useEffect(() => {
