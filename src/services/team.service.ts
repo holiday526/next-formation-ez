@@ -13,6 +13,7 @@ const openDbRequest = (version?: number): IDBOpenDBRequest =>
 const ensureStoreExists = (db: IDBDatabase, storeName: string): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
     if (db.objectStoreNames.contains(storeName)) {
+      db.onversionchange = () => db.close();
       resolve(db);
       return;
     }
@@ -29,9 +30,14 @@ const ensureStoreExists = (db: IDBDatabase, storeName: string): Promise<IDBDatab
       }
     };
 
-    upgradeRequest.onsuccess = () => resolve(upgradeRequest.result);
+    upgradeRequest.onsuccess = () => {
+      const upgradedDb = upgradeRequest.result;
+      upgradedDb.onversionchange = () => upgradedDb.close();
+      resolve(upgradedDb);
+    };
     upgradeRequest.onerror = () => reject(upgradeRequest.error ?? new Error(`Failed to create store "${storeName}"`));
-    upgradeRequest.onblocked = () => reject(new Error(`Database upgrade blocked while creating store "${storeName}"`));
+    upgradeRequest.onblocked = () =>
+      reject(new Error(`Database upgrade blocked while creating store "${storeName}". Close other app tabs/windows and retry.`));
   });
 
 const openDb = ({ league }: { league: TLeague }): Promise<IDBDatabase> =>
@@ -54,6 +60,7 @@ const openDb = ({ league }: { league: TLeague }): Promise<IDBDatabase> =>
     request.onsuccess = async () => {
       try {
         const db = await ensureStoreExists(request.result, storeName);
+        db.onversionchange = () => db.close();
         resolve(db);
       } catch (error) {
         reject(error instanceof Error ? error : new Error(`Failed to open store "${storeName}"`));
@@ -86,8 +93,17 @@ export const getTeamMembers = async ({ league }: { league: TLeague }): Promise<I
 
       req.onsuccess = () => resolve((req.result ?? []) as ITeamMember[]);
       req.onerror = () => reject(req.error ?? new Error(`Failed to read "${getStoreName({ league })}"`));
-      tx.onerror = () => reject(tx.error ?? new Error(`Transaction failed for "${getStoreName({ league })}"`));
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Transaction failed for "${getStoreName({ league })}"`));
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Transaction aborted for "${getStoreName({ league })}"`));
+      };
     } catch (error) {
+      db.close();
       reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league })}"`));
     }
   });
@@ -107,9 +123,20 @@ export const addTeamMember = async (member: ITeamMember): Promise<void> => {
       const tx = createTransaction(db, member.league, 'readwrite');
       tx.objectStore(getStoreName({ league: member.league })).add(member);
 
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error(`Failed to add member to "${getStoreName({ league: member.league })}"`));
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Failed to add member to "${getStoreName({ league: member.league })}"`));
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Transaction aborted for "${getStoreName({ league: member.league })}"`));
+      };
     } catch (error) {
+      db.close();
       reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league: member.league })}"`));
     }
   });
@@ -142,9 +169,20 @@ export const removeTeamMember = async (member: ITeamMember): Promise<void> => {
         }
       };
 
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error(`Failed to remove member from "${getStoreName({ league: member.league })}"`));
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Failed to remove member from "${getStoreName({ league: member.league })}"`));
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error ?? new Error(`Transaction aborted for "${getStoreName({ league: member.league })}"`));
+      };
     } catch (error) {
+      db.close();
       reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league: member.league })}"`));
     }
   });

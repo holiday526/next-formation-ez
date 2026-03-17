@@ -12,6 +12,7 @@ interface TeamSquadCollapseProps {
 }
 
 const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
+  const [loading, setLoading] = useState(true);
   const [teamMembersCount, setTeamMembersCount] = useState(0);
   const [teamMembers, setTeamMembers] = useState<ITeamMember[]>([]);
 
@@ -34,6 +35,7 @@ const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
       if (active) {
         setTeamMembersCount(count);
         setTeamMembers(members);
+        setLoading(false);
       }
     })();
 
@@ -45,9 +47,15 @@ const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
   return (
     <Collapse title={`TEAM SQUAD (${teamMembersCount})`}>
       <div className="grid grid-cols-4 gap-2 mb-2">
-        {teamMembers.map((member, index) => (
-          <TeamMemberPill key={index} member={member} onMemberRemoved={onMemberRemoved} />
-        ))}
+        {loading ? (
+          <div className="col-span-4 text-center text-sm text-slate-500">
+            Loading team members...
+          </div>
+        ) : (
+          teamMembers.map((member, index) => (
+            <TeamMemberPill key={index} member={member} onMemberRemoved={onMemberRemoved} />
+          ))
+        )}
       </div>
       <AddTeamMemberButton league={league} onMemberAdded={onMemberAdded} />
     </Collapse>
