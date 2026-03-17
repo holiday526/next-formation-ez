@@ -4,28 +4,33 @@ import Collapse from "@/components/collapse/Collapse";
 import { getTeamMembers, getTeamMembersCount } from "@/services/team.service";
 import AddTeamMemberButton from "@/components/button/AddTeamMemberButton";
 import { useEffect, useState } from "react";
-import TeamMemberPill from "../pill/TeamMemberPill";
+import TeamMemberPill from "@/components/pill/TeamMemberPill";
+import { ITeamMember, TLeague } from "@/types/team.type";
 
-const TeamSquadCollapse = () => {
+interface TeamSquadCollapseProps {
+  league: TLeague;
+}
+
+const TeamSquadCollapse = ({ league }: TeamSquadCollapseProps) => {
   const [teamMembersCount, setTeamMembersCount] = useState(0);
-  const [teamMembers, setTeamMembers] = useState<{ name: string, gender: 'M' | 'F' }[]>([]);
+  const [teamMembers, setTeamMembers] = useState<ITeamMember[]>([]);
 
   const onMemberAdded = () => {
-    getTeamMembersCount().then(setTeamMembersCount);
-    getTeamMembers().then(setTeamMembers);
+    getTeamMembersCount({ league }).then(setTeamMembersCount);
+    getTeamMembers({ league }).then(setTeamMembers);
   }
 
   const onMemberRemoved = () => {
-    getTeamMembersCount().then(setTeamMembersCount);
-    getTeamMembers().then(setTeamMembers);
+    getTeamMembersCount({ league }).then(setTeamMembersCount);
+    getTeamMembers({ league }).then(setTeamMembers);
   }
 
   useEffect(() => {
     let active = true;
 
     (async () => {
-      const count = await getTeamMembersCount();
-      const members = await getTeamMembers();
+      const count = await getTeamMembersCount({ league });
+      const members = await getTeamMembers({ league });
       if (active) {
         setTeamMembersCount(count);
         setTeamMembers(members);
@@ -35,7 +40,7 @@ const TeamSquadCollapse = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [league]);
 
   return (
     <Collapse title={`TEAM SQUAD (${teamMembersCount})`}>
@@ -44,7 +49,7 @@ const TeamSquadCollapse = () => {
           <TeamMemberPill key={index} member={member} onMemberRemoved={onMemberRemoved} />
         ))}
       </div>
-      <AddTeamMemberButton onMemberAdded={onMemberAdded} />
+      <AddTeamMemberButton league={league} onMemberAdded={onMemberAdded} />
     </Collapse>
   );
 }

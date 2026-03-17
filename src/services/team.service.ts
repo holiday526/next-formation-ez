@@ -1,83 +1,151 @@
-import { ITeam, ITeamMember } from '@/types/team.type';
+import { ITeam, ITeamMember, TLeague } from '@/types/team.type';
 
 const DB_NAME = 'next-formation-ez';
-const DB_VERSION = 1;
 const STORE_NAME = 'teamMembers';
 
 const isBrowser = () => typeof window !== 'undefined';
 
-const openDb = (): Promise<IDBDatabase> =>
+const getStoreName = ({ league }: { league: TLeague }): string => `${STORE_NAME}_${league}`;
+
+const openDbRequest = (version?: number): IDBOpenDBRequest =>
+  typeof version === 'number' ? window.indexedDB.open(DB_NAME, version) : window.indexedDB.open(DB_NAME);
+
+const ensureStoreExists = (db: IDBDatabase, storeName: string): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
-    if (!isBrowser()) return reject(new Error('Not in browser'));
+    if (db.objectStoreNames.contains(storeName)) {
+      resolve(db);
+      return;
+    }
 
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    const nextVersion = db.version + 1;
+    db.close();
 
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { autoIncrement: true });
+    const upgradeRequest = openDbRequest(nextVersion);
+
+    upgradeRequest.onupgradeneeded = () => {
+      const upgradeDb = upgradeRequest.result;
+      if (!upgradeDb.objectStoreNames.contains(storeName)) {
+        upgradeDb.createObjectStore(storeName, { autoIncrement: true });
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    upgradeRequest.onsuccess = () => resolve(upgradeRequest.result);
+    upgradeRequest.onerror = () => reject(upgradeRequest.error ?? new Error(`Failed to create store "${storeName}"`));
+    upgradeRequest.onblocked = () => reject(new Error(`Database upgrade blocked while creating store "${storeName}"`));
   });
 
+const openDb = ({ league }: { league: TLeague }): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    if (!isBrowser()) {
+      reject(new Error('Not in browser'));
+      return;
+    }
 
-export const getTeamMembers = async (): Promise<ITeamMember[]> => {
+    const storeName = getStoreName({ league });
+    const request = openDbRequest();
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(storeName)) {
+        db.createObjectStore(storeName, { autoIncrement: true });
+      }
+    };
+
+    request.onsuccess = async () => {
+      try {
+        const db = await ensureStoreExists(request.result, storeName);
+        resolve(db);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(`Failed to open store "${storeName}"`));
+      }
+    };
+
+    request.onerror = () => reject(request.error ?? new Error('Failed to open database'));
+    request.onblocked = () => reject(new Error('Database open blocked'));
+  });
+
+const createTransaction = (db: IDBDatabase, league: TLeague, mode: IDBTransactionMode): IDBTransaction => {
+  const storeName = getStoreName({ league });
+
+  if (!db.objectStoreNames.contains(storeName)) {
+    throw new Error(`Object store "${storeName}" was not found`);
+  }
+
+  return db.transaction(storeName, mode);
+};
+
+export const getTeamMembers = async ({ league }: { league: TLeague }): Promise<ITeamMember[]> => {
   if (!isBrowser()) return [];
-  const db = await openDb();
+  const db = await openDb({ league });
 
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
+    try {
+      const tx = createTransaction(db, league, 'readonly');
+      const store = tx.objectStore(getStoreName({ league }));
+      const req = store.getAll();
 
-    req.onsuccess = () => resolve((req.result ?? []) as ITeamMember[]);
-    req.onerror = () => reject(req.error);
+      req.onsuccess = () => resolve((req.result ?? []) as ITeamMember[]);
+      req.onerror = () => reject(req.error ?? new Error(`Failed to read "${getStoreName({ league })}"`));
+      tx.onerror = () => reject(tx.error ?? new Error(`Transaction failed for "${getStoreName({ league })}"`));
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league })}"`));
+    }
   });
 };
 
-export const getTeamMembersCount = async (): Promise<number> => {
-  const members = await getTeamMembers();
+export const getTeamMembersCount = async ({ league }: { league: TLeague }): Promise<number> => {
+  const members = await getTeamMembers({ league });
   return members.length;
 };
 
 export const addTeamMember = async (member: ITeamMember): Promise<void> => {
   if (!isBrowser()) return;
-  const db = await openDb();
+  const db = await openDb({ league: member.league });
 
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).add(member);
+    try {
+      const tx = createTransaction(db, member.league, 'readwrite');
+      tx.objectStore(getStoreName({ league: member.league })).add(member);
 
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error(`Failed to add member to "${getStoreName({ league: member.league })}"`));
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league: member.league })}"`));
+    }
   });
 };
 
 export const removeTeamMember = async (member: ITeamMember): Promise<void> => {
   if (!isBrowser()) return;
-  const db = await openDb();
+  const db = await openDb({ league: member.league });
+
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.openCursor();
+    try {
+      const tx = createTransaction(db, member.league, 'readwrite');
+      const store = tx.objectStore(getStoreName({ league: member.league }));
+      const req = store.openCursor();
 
-    req.onerror = () => reject(req.error);
+      req.onerror = () => reject(req.error ?? new Error(`Failed to read "${getStoreName({ league: member.league })}"`));
 
-    req.onsuccess = (event) => {
-      const cursor = (event.target as IDBRequest).result;
-      if (cursor) {
-        if (cursor.value.name === member.name && cursor.value.gender === member.gender) {
-          cursor.delete();
-        } else {
-          cursor.continue();
+      req.onsuccess = (event) => {
+        const cursor = (event.target as IDBRequest).result;
+        if (cursor) {
+          if (
+            cursor.value.name === member.name &&
+            cursor.value.gender === member.gender &&
+            cursor.value.league === member.league
+          ) {
+            cursor.delete();
+          } else {
+            cursor.continue();
+          }
         }
-      }
-    };
+      };
 
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error(`Failed to remove member from "${getStoreName({ league: member.league })}"`));
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error(`Failed to access "${getStoreName({ league: member.league })}"`));
+    }
   });
 };

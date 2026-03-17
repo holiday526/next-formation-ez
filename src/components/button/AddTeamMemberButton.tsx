@@ -6,12 +6,14 @@ import { faPersonDress } from '@fortawesome/free-solid-svg-icons/faPersonDress';
 import { faPerson } from '@fortawesome/free-solid-svg-icons/faPerson';
 import { addTeamMember } from '@/services/team.service';
 import { faCheck, faTimes } from '@fortawesome/free-solid-svg-icons';
+import { TLeague } from '@/types/team.type';
 
 interface AddTeamMemberButtonProps {
+  league: TLeague;
   onMemberAdded?: () => void;
 }
 
-const AddTeamMemberButton = ({ onMemberAdded }: AddTeamMemberButtonProps) => {
+const AddTeamMemberButton = ({ league, onMemberAdded }: AddTeamMemberButtonProps) => {
   const [openInput, setOpenInput] = useState(false);
   const [gender, setGender] = useState<null | 'M' | 'F'>(null);
   const [memberName, setMemberName] = useState('');
@@ -28,6 +30,7 @@ const AddTeamMemberButton = ({ onMemberAdded }: AddTeamMemberButtonProps) => {
     if (!memberName.trim() || !gender) return;
 
     addTeamMember({
+      league,
       name: memberName.trim(),
       gender,
     });
@@ -43,9 +46,10 @@ const AddTeamMemberButton = ({ onMemberAdded }: AddTeamMemberButtonProps) => {
         <button
           className={clsx(
             "rounded-md border border-slate-700 bg-slate-900 ",
-            "px-3 py-2 font-medium text-white", "transition-all duration-200",
+            "pl-2 pr-3 py-1 font-medium text-white", "transition-all duration-200",
             "hover:bg-slate-800 hover:border-slate-600 active:scale-95",
-            "flex items-center"
+            "flex items-center",
+            "text-sm"
           )}
           onClick={openForm}
         >

@@ -1,5 +1,8 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import TeamSquadCollapse from "@/components/collapse/TeamSquadCollapse";
+import moment from "moment";
+import { useState } from "react";
+import { clsx } from "clsx";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,35 +16,37 @@ const geistMono = Geist_Mono({
 
 export default function Home() {
 
+  const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
+
   return (
     <div
       className={`${geistSans.className} ${geistMono.className} min-h-dvh w-full bg-slate-950`}
     >
       <div className="flex min-h-dvh w-full flex-col">
         <header className="border-b border-slate-800 px-4 py-5 sm:px-6 lg:px-10">
-          <h1 className="text-xl font-semibold text-slate-100 sm:text-2xl">
-            Responsive Dark Layout
-          </h1>
-          <p className="mt-1 text-sm text-slate-400 sm:text-base">
-            Scales for mobile and desktop while filling screen width and height.
-          </p>
+          <div className="flex items-center justify-center">
+            <h1 className="text-lg font-bold text-slate-200">
+              Next Formation EZ
+            </h1>
+          </div>
+          <div className="grid grid-cols-2 items-center justify-items-center mt-2 text-xs text-slate-500">
+            <div className={clsx(currentLeague === 'DARTSLIVE' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('DARTSLIVE') }}>Dartslive</div>
+            <div className={clsx(currentLeague === 'PHOENIX' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('PHOENIX') }}>Phoenix Darts</div>
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
-          <section className="mx-auto w-full max-w-7xl space-y-4">
-            <h2 className="text-sm font-medium uppercase tracking-wide text-slate-400">
-              Team squad
-            </h2>
-            <TeamSquadCollapse />
-          </section>
+          {
+            currentLeague === 'DARTSLIVE' ? (<section className="mx-auto w-full max-w-7xl space-y-4">
+              <TeamSquadCollapse league={currentLeague} />
+            </section>) : <section className="mx-auto w-full max-w-7xl space-y-4">
+              <TeamSquadCollapse league={currentLeague} />
+            </section>
+          }
         </main>
 
-        <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 lg:px-10">
-          <nav className="mx-auto flex w-full max-w-7xl items-center justify-between text-sm font-medium text-slate-200">
-            <button className="rounded-md px-2 py-1 hover:bg-slate-800">Home</button>
-            <button className="rounded-md px-2 py-1 hover:bg-slate-800">Search</button>
-            <button className="rounded-md px-2 py-1 hover:bg-slate-800">Profile</button>
-          </nav>
+        <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 lg:px-10 text-center">
+          Powered by Holiday @ {moment().year()}
         </footer>
       </div>
     </div>

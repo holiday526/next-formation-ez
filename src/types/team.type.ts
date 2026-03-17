@@ -3,6 +3,9 @@ export interface ITeam {
 }
 
 export interface ITeamMember {
+  league: TLeague;
   name: string;
   gender: 'M' | 'F';
 }
+
+export type TLeague = 'DARTSLIVE' | 'PHOENIX';
