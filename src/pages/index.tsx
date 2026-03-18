@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
 import PhoenixFormation from "@/components/formation/PhoenixFormation";
 import { initGames } from "@/services/league-game.service";
+import Head from "next/head";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,6 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export default function Home() {
+  const basePath = process.env.NODE_ENV === "production" ? "/next-formation-ez" : "";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://holiday526.github.io";
+  const canonicalUrl = `${siteUrl}${basePath}/`;
 
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -40,6 +44,22 @@ export default function Home() {
     <div
       className={`${geistSans.className} ${geistMono.className} min-h-dvh w-full bg-slate-950`}
     >
+      <Head>
+        <title>Next Formation EZ | Darts Team Formation Planner</title>
+        <meta
+          name="description"
+          content="Plan DARTSLIVE and Phoenix team formations, manage team squads, and optimize game lineups quickly."
+        />
+        <meta name="robots" content="index,follow" />
+        <link rel="canonical" href={canonicalUrl} />
+        <meta property="og:title" content="Next Formation EZ" />
+        <meta
+          property="og:description"
+          content="Darts team formation planner for DARTSLIVE and Phoenix leagues."
+        />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={canonicalUrl} />
+      </Head>
       <div className="flex min-h-dvh w-full flex-col">
         <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
           <div className="flex items-center justify-center">
