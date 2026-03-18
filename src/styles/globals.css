@@ -38,7 +38,7 @@ body {
   --toastify-color-progress-success: #4ade80;
   --toastify-color-progress-warning: #fb923c;
   --toastify-color-progress-error: #f87171;
-  --toastify-font-family: sans-serif;
+  --toastify-font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 .Toastify__toast {

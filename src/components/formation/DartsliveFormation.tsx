@@ -1,5 +1,5 @@
 import { ITeamMember, TLeague } from "@/types/team.type";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, memo } from "react";
 import { getTeamMembers } from "@/services/team.service";
 import TeamMemberAltPill from "@/components/pill/TeamMemberAltPill";
 import { getLeagueGames } from "@/services/league-game.service";
@@ -255,4 +255,4 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
   );
 };
 
-export default DartsliveFormation;
+export default memo(DartsliveFormation);

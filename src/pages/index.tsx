@@ -54,15 +54,15 @@ export default function Home() {
         </header>
 
         <main className="flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
-          {
-            currentLeague === 'DARTSLIVE' ? (<section className="mx-auto w-full max-w-7xl space-y-2">
-              <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
-              <DartsliveFormation league={currentLeague} refreshKey={refreshKey} />
-            </section>) : <section className="mx-auto w-full max-w-7xl space-y-2">
-              <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
-              <PhoenixFormation league={currentLeague} refreshKey={refreshKey} />
-            </section>
-          }
+          <div className="mx-auto w-full max-w-7xl space-y-2">
+            <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
+            <div className={currentLeague === 'DARTSLIVE' ? '' : 'hidden'}>
+              <DartsliveFormation league="DARTSLIVE" refreshKey={refreshKey} />
+            </div>
+            <div className={currentLeague === 'PHOENIX' ? '' : 'hidden'}>
+              <PhoenixFormation league="PHOENIX" refreshKey={refreshKey} />
+            </div>
+          </div>
         </main>
 
         <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 lg:px-10 text-center">

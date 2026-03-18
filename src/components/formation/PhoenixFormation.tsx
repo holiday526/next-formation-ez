@@ -5,7 +5,7 @@ import { ILeagueGameType } from "@/types/league-game.type";
 import { ITeamMember, TLeague } from "@/types/team.type";
 import { faCopy, faDice } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, memo } from "react";
 import { toast } from "react-toastify";
 
 interface PhoenixFormationProps {
@@ -522,4 +522,4 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
   );
 };
 
-export default PhoenixFormation;
+export default memo(PhoenixFormation);
