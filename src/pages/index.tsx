@@ -42,7 +42,7 @@ export default function Home() {
 
   return (
     <div
-      className={`${geistSans.className} ${geistMono.className} min-h-dvh w-full bg-slate-950`}
+      className={`${geistSans.className} ${geistMono.className} w-full bg-slate-950`}
     >
       <Head>
         <title>Next Formation EZ | Darts Team Formation Planner</title>
@@ -60,7 +60,7 @@ export default function Home() {
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonicalUrl} />
       </Head>
-      <div className="flex min-h-dvh w-full flex-col">
+      <div className="flex w-full flex-col">
         <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
           <div className="flex items-center justify-center">
             <h1 className="text-lg font-bold text-slate-200">
@@ -73,7 +73,7 @@ export default function Home() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+        <main className="px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className="mx-auto w-full max-w-7xl space-y-2">
             <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
             <div className={currentLeague === 'DARTSLIVE' ? '' : 'hidden'}>
