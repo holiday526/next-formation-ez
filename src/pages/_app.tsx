@@ -5,13 +5,13 @@ import { ToastContainer } from "react-toastify";
 
 export default function App({ Component, pageProps }: AppProps) {
   return <>
-    <ToastContainer
+    {/* <ToastContainer
       theme="dark"
       autoClose={2500}
       hideProgressBar={false}
       closeOnClick
       pauseOnHover
-    />
+    /> */}
     <Component {...pageProps} />
   </>;
 }
