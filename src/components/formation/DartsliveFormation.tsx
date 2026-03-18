@@ -4,6 +4,7 @@ import { getTeamMembers } from "@/services/team.service";
 import TeamMemberAltPill from "@/components/pill/TeamMemberAltPill";
 import { getLeagueGames } from "@/services/league-game.service";
 import { ILeagueGameType } from "@/types/league-game.type";
+import { toast } from "react-toastify";
 
 interface DartsliveFormationProps {
   refreshKey?: number;
@@ -17,7 +18,7 @@ const FORMATIONS = {
 } as const;
 
 type FormationKey = keyof typeof FORMATIONS;
-type FormationRow = { rowIndexes: number[]; gameName: string };
+type FormationRow = { rowIndexes: number[]; gameName: string; gameIndex: number };
 
 const BOX_COUNT = Math.max(...Object.values(FORMATIONS).flat(2));
 
@@ -79,12 +80,13 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
       return FORMATIONS[activeFormation].map((row, index) => ({
         rowIndexes: row.map((n) => n - 1),
         gameName: `Game ${index + 1}`,
+        gameIndex: index,
       }));
     }
 
     let nextSlot = 1;
     const dynamicRows = partGames
-      .map((game) => {
+      .map((game, gameIndex) => {
         const count = Math.max(1, game.gamePpl);
         const row = Array.from({ length: count }, (_, index) => nextSlot + index)
           .filter((slot) => slot <= BOX_COUNT)
@@ -94,6 +96,7 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
         return {
           rowIndexes: row,
           gameName: game.match,
+          gameIndex: gameIndex,
         };
       })
       .filter((row) => row.rowIndexes.length > 0);
@@ -103,8 +106,44 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
       : FORMATIONS[activeFormation].map((row, index) => ({
           rowIndexes: row.map((n) => n - 1),
           gameName: `Game ${index + 1}`,
+          gameIndex: index,
         }));
   }, [activeFormation, leagueGames]);
+
+  const getRestrictionMessages = (nextBoxes: (ITeamMember | null)[]) => {
+    const messages: string[] = [];
+
+    if (activeFormation === 1) {
+      const mixedMatch = rows[2];
+      if (mixedMatch) {
+        const participants = mixedMatch.rowIndexes
+          .map((rowIndex) => nextBoxes[rowIndex])
+          .filter((member): member is ITeamMember => Boolean(member));
+
+        const isGameFilled = participants.length === mixedMatch.rowIndexes.length;
+        const hasFemaleMember = participants.some((member) => member.gender === "F");
+
+        if (isGameFilled && !hasFemaleMember) {
+          messages.push(`${mixedMatch.gameName} requires at least one female player.`);
+        }
+      }
+    }
+
+    if (activeFormation === 3) {
+      const femaleSingleMatch = rows[0];
+      if (femaleSingleMatch) {
+        const invalidMembers = femaleSingleMatch.rowIndexes
+          .map((rowIndex) => nextBoxes[rowIndex])
+          .filter((member): member is ITeamMember => member !== null && member.gender !== "F");
+
+        if (invalidMembers.length > 0) {
+          messages.push(`${femaleSingleMatch.gameName} is a female-only match.`);
+        }
+      }
+    }
+
+    return messages;
+  };
 
   const setActiveBoxes = (updater: (prev: (ITeamMember | null)[]) => (ITeamMember | null)[]) => {
     setBoxNamesByFormation((prev) => ({
@@ -136,13 +175,18 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
     if (fromIndexRaw !== "") {
       const fromIndex = Number(fromIndexRaw);
       if (!Number.isNaN(fromIndex) && fromIndex !== boxIndex) {
-        setActiveBoxes((prev) => {
-          const next = [...prev];
-          const temp = next[boxIndex];
-          next[boxIndex] = next[fromIndex];
-          next[fromIndex] = temp;
-          return next;
-        });
+        const next = [...boxNames];
+        const temp = next[boxIndex];
+        next[boxIndex] = next[fromIndex];
+        next[fromIndex] = temp;
+
+        const restrictionMessages = getRestrictionMessages(next);
+        if (restrictionMessages.length > 0) {
+          restrictionMessages.forEach((message) => toast.error(message));
+          return;
+        }
+
+        setActiveBoxes(() => next);
       }
       return;
     }
@@ -152,11 +196,16 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
 
     try {
       const member = JSON.parse(raw) as ITeamMember;
-      setActiveBoxes((prev) => {
-        const next = [...prev];
-        next[boxIndex] = member;
-        return next;
-      });
+      const next = [...boxNames];
+      next[boxIndex] = member;
+
+      const restrictionMessages = getRestrictionMessages(next);
+      if (restrictionMessages.length > 0) {
+        restrictionMessages.forEach((message) => toast.error(message));
+        return;
+      }
+
+      setActiveBoxes(() => next);
     } catch {
       // ignore malformed payload
     }
