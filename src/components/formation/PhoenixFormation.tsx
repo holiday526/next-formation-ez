@@ -492,7 +492,7 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
                   onDoubleClick={() => onDoubleClickBox(boxIndex)}
                   className={`rounded border border-slate-700 p-1 text-xs transition-colors ${getGenderBgClass(
                     boxNames[boxIndex]?.gender ?? null
-                  )} ${boxNames[boxIndex] ? "cursor-move" : ""}`}
+                  )} ${boxNames[boxIndex] ? "cursor-move" : ""} select-none`}
                 >
                   {boxNames[boxIndex]?.name ?? "NULL"}
                 </div>

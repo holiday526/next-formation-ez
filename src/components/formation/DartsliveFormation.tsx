@@ -292,7 +292,7 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
                 onDrop={(e) => onDropToBox(e, boxIndex)}
                 onDoubleClick={() => onDoubleClickBox(boxIndex)}
                 className={`rounded border border-slate-700 p-3 min-h-12 transition-colors ${getGenderBgClass(boxNames[boxIndex]?.gender ?? null)
-                  } ${boxNames[boxIndex] ? "cursor-move" : ""}`}
+                  } ${boxNames[boxIndex] ? "cursor-move" : ""} select-none`}
               >
                 {boxNames[boxIndex]?.name ?? "NULL"}
               </div>
