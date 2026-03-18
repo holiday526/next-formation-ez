@@ -4,6 +4,7 @@ import moment from "moment";
 import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
+import PhoenixFormation from "@/components/formation/PhoenixFormation";
 import { initGames } from "@/services/league-game.service";
 
 const geistSans = Geist({
@@ -40,7 +41,7 @@ export default function Home() {
       className={`${geistSans.className} ${geistMono.className} min-h-dvh w-full bg-slate-950`}
     >
       <div className="flex min-h-dvh w-full flex-col">
-        <header className="border-b border-slate-800 px-4 py-5 sm:px-6 lg:px-10">
+        <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
           <div className="flex items-center justify-center">
             <h1 className="text-lg font-bold text-slate-200">
               Next Formation EZ
@@ -54,11 +55,12 @@ export default function Home() {
 
         <main className="flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           {
-            currentLeague === 'DARTSLIVE' ? (<section className="mx-auto w-full max-w-7xl space-y-4">
+            currentLeague === 'DARTSLIVE' ? (<section className="mx-auto w-full max-w-7xl space-y-2">
               <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
               <DartsliveFormation league={currentLeague} refreshKey={refreshKey} />
-            </section>) : <section className="mx-auto w-full max-w-7xl space-y-4">
+            </section>) : <section className="mx-auto w-full max-w-7xl space-y-2">
               <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
+              <PhoenixFormation league={currentLeague} refreshKey={refreshKey} />
             </section>
           }
         </main>

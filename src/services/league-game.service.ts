@@ -28,7 +28,7 @@ const getDefaultGames = (league: TLeague): ILeagueGameType[] => {
     { league, part: 1, match: "701-Cri-Cho (Mixed)", gamePpl: 2 },
     { league, part: 1, match: "701-Cri-Cho", gamePpl: 2 },
     { league, part: 1, match: "901", gamePpl: 3 },
-    { league, part: 2, match: "701-Cri-Cho", gamePpl: 1 },
+    { league, part: 2, match: "701-Cri-Cho (Female)", gamePpl: 1 },
     { league, part: 2, match: "701-Cri-Cho", gamePpl: 1 },
     { league, part: 2, match: "701-Cri-Cho (DIDO)", gamePpl: 1 },
     { league, part: 2, match: "Cri-701-Half it", gamePpl: 1 },

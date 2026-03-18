@@ -24,3 +24,35 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* react-toastify overrides — slate dark theme */
+:root {
+  --toastify-color-dark: #1e293b;          /* slate-800 */
+  --toastify-color-info: #38bdf8;          /* sky-400 */
+  --toastify-color-success: #4ade80;       /* green-400 */
+  --toastify-color-warning: #fb923c;       /* orange-400 */
+  --toastify-color-error: #f87171;         /* red-400 */
+  --toastify-text-color-dark: #cbd5e1;     /* slate-300 */
+  --toastify-color-progress-dark: #475569; /* slate-600 */
+  --toastify-color-progress-info: #38bdf8;
+  --toastify-color-progress-success: #4ade80;
+  --toastify-color-progress-warning: #fb923c;
+  --toastify-color-progress-error: #f87171;
+  --toastify-font-family: sans-serif;
+}
+
+.Toastify__toast {
+  border: 1px solid #334155; /* slate-700 */
+  border-radius: 6px;
+  font-size: 0.75rem;
+  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.5);
+}
+
+.Toastify__close-button {
+  color: #94a3b8; /* slate-400 */
+  opacity: 1;
+}
+
+.Toastify__close-button:hover {
+  color: #cbd5e1; /* slate-300 */
+}

@@ -162,6 +162,16 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
     }
   };
 
+  const onDoubleClickBox = (boxIndex: number) => {
+    if (!boxNames[boxIndex]) return;
+
+    setActiveBoxes((prev) => {
+      const next = [...prev];
+      next[boxIndex] = null;
+      return next;
+    });
+  };
+
   const getGenderBgClass = (gender: "M" | "F" | null) => {
     if (!gender) return "bg-slate-900/40 text-slate-500";
     if (gender === "M") return "bg-blue-600 text-white";
@@ -231,6 +241,7 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
                 onDragStart={(e) => onDragStartBox(e, boxIndex)}
                 onDragOver={onDragOverBox}
                 onDrop={(e) => onDropToBox(e, boxIndex)}
+                onDoubleClick={() => onDoubleClickBox(boxIndex)}
                 className={`rounded border border-slate-700 p-3 min-h-12 transition-colors ${getGenderBgClass(boxNames[boxIndex]?.gender ?? null)
                   } ${boxNames[boxIndex] ? "cursor-move" : ""}`}
               >
