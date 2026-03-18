@@ -60,7 +60,7 @@ export default function Home() {
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonicalUrl} />
       </Head>
-      <div className="flex w-full flex-col">
+      <div className="flex w-full flex-col min-h-dvh">
         <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
           <div className="flex items-center justify-center">
             <h1 className="text-lg font-bold text-slate-200">
@@ -85,7 +85,7 @@ export default function Home() {
           </div>
         </main>
 
-        <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 lg:px-10 text-center">
+        <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-6 lg:px-10 text-center mt-auto">
           Powered by Holiday @ {moment().year()}
         </footer>
       </div>
