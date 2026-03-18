@@ -1,44 +1,11 @@
 import { ITeam, ITeamMember, TLeague } from '@/types/team.type';
+import { ensureStoreExists, openDbRequest } from '@/services/indexdb.service';
 
-const DB_NAME = 'next-formation-ez';
 const STORE_NAME = 'teamMembers';
 
 const isBrowser = () => typeof window !== 'undefined';
 
 const getStoreName = ({ league }: { league: TLeague }): string => `${STORE_NAME}_${league}`;
-
-const openDbRequest = (version?: number): IDBOpenDBRequest =>
-  typeof version === 'number' ? window.indexedDB.open(DB_NAME, version) : window.indexedDB.open(DB_NAME);
-
-const ensureStoreExists = (db: IDBDatabase, storeName: string): Promise<IDBDatabase> =>
-  new Promise((resolve, reject) => {
-    if (db.objectStoreNames.contains(storeName)) {
-      db.onversionchange = () => db.close();
-      resolve(db);
-      return;
-    }
-
-    const nextVersion = db.version + 1;
-    db.close();
-
-    const upgradeRequest = openDbRequest(nextVersion);
-
-    upgradeRequest.onupgradeneeded = () => {
-      const upgradeDb = upgradeRequest.result;
-      if (!upgradeDb.objectStoreNames.contains(storeName)) {
-        upgradeDb.createObjectStore(storeName, { autoIncrement: true });
-      }
-    };
-
-    upgradeRequest.onsuccess = () => {
-      const upgradedDb = upgradeRequest.result;
-      upgradedDb.onversionchange = () => upgradedDb.close();
-      resolve(upgradedDb);
-    };
-    upgradeRequest.onerror = () => reject(upgradeRequest.error ?? new Error(`Failed to create store "${storeName}"`));
-    upgradeRequest.onblocked = () =>
-      reject(new Error(`Database upgrade blocked while creating store "${storeName}". Close other app tabs/windows and retry.`));
-  });
 
 const openDb = ({ league }: { league: TLeague }): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {

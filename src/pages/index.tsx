@@ -1,9 +1,10 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import TeamSquadCollapse from "@/components/collapse/TeamSquadCollapse";
 import moment from "moment";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
+import { initGames } from "@/services/league-game.service";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,6 +20,15 @@ export default function Home() {
 
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    void Promise.all([
+      initGames({ league: 'DARTSLIVE' }),
+      initGames({ league: 'PHOENIX' }),
+    ]).catch((error) => {
+      console.error('Failed to initialize league games', error);
+    });
+  }, []);
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
