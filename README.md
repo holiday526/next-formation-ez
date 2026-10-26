@@ -1,5 +1,10 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
 
+## Project Notes
+
+- The home experience is mobile-first (`viewport-fit=cover`) and optimized for phone screens first, with larger breakpoints layered on top.
+- Formation components are rendered only for the selected league to avoid unnecessary first-load background work.
+
 ## Getting Started
 
 First, run the development server:
@@ -15,6 +20,16 @@ bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+### Security check
+
+Run:
+
+```bash
+npm audit --omit=dev
+```
+
+to verify production dependency vulnerabilities.
 
 You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
 

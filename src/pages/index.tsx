@@ -1,11 +1,10 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import TeamSquadCollapse from "@/components/collapse/TeamSquadCollapse";
 import moment from "moment";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
 import PhoenixFormation from "@/components/formation/PhoenixFormation";
-import { initGames } from "@/services/league-game.service";
 import Head from "next/head";
 
 const geistSans = Geist({
@@ -25,15 +24,6 @@ export default function Home() {
 
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
   const [refreshKey, setRefreshKey] = useState(0);
-
-  useEffect(() => {
-    void Promise.all([
-      initGames({ league: 'DARTSLIVE' }),
-      initGames({ league: 'PHOENIX' }),
-    ]).catch((error) => {
-      console.error('Failed to initialize league games', error);
-    });
-  }, []);
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
@@ -59,6 +49,7 @@ export default function Home() {
         />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonicalUrl} />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
       <div className="flex w-full flex-col min-h-dvh">
         <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
@@ -76,12 +67,11 @@ export default function Home() {
         <main className="px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className="mx-auto w-full max-w-7xl space-y-2">
             <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
-            <div className={currentLeague === 'DARTSLIVE' ? '' : 'hidden'}>
+            {currentLeague === 'DARTSLIVE' ? (
               <DartsliveFormation league="DARTSLIVE" refreshKey={refreshKey} />
-            </div>
-            <div className={currentLeague === 'PHOENIX' ? '' : 'hidden'}>
+            ) : (
               <PhoenixFormation league="PHOENIX" refreshKey={refreshKey} />
-            </div>
+            )}
           </div>
         </main>
 

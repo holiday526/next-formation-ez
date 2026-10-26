@@ -10,25 +10,37 @@ export const ensureStoreExists = (db: IDBDatabase, storeName: string): Promise<I
       resolve(db);
       return;
     }
+    const tryUpgrade = (baseVersion: number) => {
+      const nextVersion = baseVersion + 1;
+      const upgradeRequest = openDbRequest(nextVersion);
 
-    const nextVersion = db.version + 1;
+      upgradeRequest.onupgradeneeded = () => {
+        const upgradeDb = upgradeRequest.result;
+        if (!upgradeDb.objectStoreNames.contains(storeName)) {
+          upgradeDb.createObjectStore(storeName, { autoIncrement: true });
+        }
+      };
+
+      upgradeRequest.onsuccess = () => {
+        const upgradedDb = upgradeRequest.result;
+        upgradedDb.onversionchange = () => upgradedDb.close();
+
+        if (upgradedDb.objectStoreNames.contains(storeName)) {
+          resolve(upgradedDb);
+          return;
+        }
+
+        const currentVersion = upgradedDb.version;
+        upgradedDb.close();
+        tryUpgrade(currentVersion);
+      };
+
+      upgradeRequest.onerror = () => reject(upgradeRequest.error ?? new Error(`Failed to create store "${storeName}"`));
+      upgradeRequest.onblocked = () =>
+        reject(new Error(`Database upgrade blocked while creating store "${storeName}". Close other app tabs/windows and retry.`));
+    };
+
+    const currentVersion = db.version;
     db.close();
-
-    const upgradeRequest = openDbRequest(nextVersion);
-
-    upgradeRequest.onupgradeneeded = () => {
-      const upgradeDb = upgradeRequest.result;
-      if (!upgradeDb.objectStoreNames.contains(storeName)) {
-        upgradeDb.createObjectStore(storeName, { autoIncrement: true });
-      }
-    };
-
-    upgradeRequest.onsuccess = () => {
-      const upgradedDb = upgradeRequest.result;
-      upgradedDb.onversionchange = () => upgradedDb.close();
-      resolve(upgradedDb);
-    };
-    upgradeRequest.onerror = () => reject(upgradeRequest.error ?? new Error(`Failed to create store "${storeName}"`));
-    upgradeRequest.onblocked = () =>
-      reject(new Error(`Database upgrade blocked while creating store "${storeName}". Close other app tabs/windows and retry.`));
+    tryUpgrade(currentVersion);
   });
