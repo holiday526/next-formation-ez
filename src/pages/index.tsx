@@ -7,6 +7,7 @@ import DartsliveFormation from "@/components/formation/DartsliveFormation";
 import PhoenixFormation from "@/components/formation/PhoenixFormation";
 import Head from "next/head";
 import LeagueFormationEditor from "@/components/formation/LeagueFormationEditor";
+import IosInstallGuide from "@/components/IosInstallGuide";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -59,6 +60,9 @@ export default function Home() {
             <h1 className="text-lg font-bold text-slate-200">
               Next Formation EZ
             </h1>
+          </div>
+          <div className="flex justify-center">
+            <IosInstallGuide />
           </div>
           <div className="grid grid-cols-2 items-center justify-items-center mt-2 text-xs text-slate-500">
             <div className={clsx(currentLeague === 'DARTSLIVE' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('DARTSLIVE') }}>Dartslive</div>
