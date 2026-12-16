@@ -1,7 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import TeamSquadCollapse from "@/components/collapse/TeamSquadCollapse";
 import moment from "moment";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
 import PhoenixFormation from "@/components/formation/PhoenixFormation";
@@ -9,6 +9,8 @@ import Head from "next/head";
 import LeagueFormationEditor from "@/components/formation/LeagueFormationEditor";
 import IosInstallGuide from "@/components/IosInstallGuide";
 import IphoneSafariNotice from "@/components/IphoneSafariNotice";
+import FormationSharingPanel from "@/components/formation/FormationSharingPanel";
+import { ITeamMember, TLeague } from "@/types/team.type";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,11 +30,21 @@ export default function Home() {
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
   const [refreshKey, setRefreshKey] = useState(0);
   const [isEditingFormation, setIsEditingFormation] = useState(false);
+  const [lineupsByLeague, setLineupsByLeague] = useState<
+    Partial<Record<TLeague, (ITeamMember | null)[][]>>
+  >({});
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
     setRefreshKey(prevKey => prevKey + 1);
   };
+
+  const handleDartsliveLineupsChange = useCallback((lineups: (ITeamMember | null)[][]) => {
+    setLineupsByLeague((previous) => ({ ...previous, DARTSLIVE: lineups }));
+  }, []);
+  const handlePhoenixLineupsChange = useCallback((lineups: (ITeamMember | null)[][]) => {
+    setLineupsByLeague((previous) => ({ ...previous, PHOENIX: lineups }));
+  }, []);
 
   return (
     <div
@@ -86,6 +98,7 @@ export default function Home() {
               />
             ) : (
               <>
+                <FormationSharingPanel league={currentLeague} lineups={lineupsByLeague[currentLeague]} />
                 <div className="flex justify-end">
                   <button
                     type="button"
@@ -96,9 +109,17 @@ export default function Home() {
                   </button>
                 </div>
                 {currentLeague === 'DARTSLIVE' ? (
-                  <DartsliveFormation league="DARTSLIVE" refreshKey={refreshKey} />
+                  <DartsliveFormation
+                    league="DARTSLIVE"
+                    refreshKey={refreshKey}
+                    onLineupsChange={handleDartsliveLineupsChange}
+                  />
                 ) : (
-                  <PhoenixFormation league="PHOENIX" refreshKey={refreshKey} />
+                  <PhoenixFormation
+                    league="PHOENIX"
+                    refreshKey={refreshKey}
+                    onLineupsChange={handlePhoenixLineupsChange}
+                  />
                 )}
               </>
             )}
