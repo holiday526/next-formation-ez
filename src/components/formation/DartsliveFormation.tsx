@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 interface DartsliveFormationProps {
   refreshKey?: number;
   league: TLeague;
+  onLineupsChange?: (lineups: (ITeamMember | null)[][]) => void;
 }
 
 const FORMATIONS = {
@@ -31,7 +32,7 @@ const DEFAULT_BOX_COUNT = Math.max(...Object.values(FORMATIONS).flat(2));
 const DRAG_MEMBER_TYPE = "application/x-team-member";
 const DRAG_BOX_INDEX_TYPE = "application/x-box-index";
 
-const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => {
+const DartsliveFormation = ({ refreshKey, league, onLineupsChange }: DartsliveFormationProps) => {
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const [leagueGames, setLeagueGames] = useState<ILeagueGameType[]>([]);
   const [activeFormation, setActiveFormation] = useState<FormationKey>(1);
@@ -43,6 +44,14 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
   });
 
   const boxNames = boxNamesByFormation[activeFormation];
+
+  useEffect(() => {
+    onLineupsChange?.([
+      boxNamesByFormation[1],
+      boxNamesByFormation[2],
+      boxNamesByFormation[3],
+    ]);
+  }, [boxNamesByFormation, onLineupsChange]);
 
   useEffect(() => {
     let active = true;

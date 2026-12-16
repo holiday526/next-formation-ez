@@ -11,6 +11,7 @@ import { toast } from "react-toastify";
 interface PhoenixFormationProps {
   refreshKey?: number;
   league: TLeague;
+  onLineupsChange?: (lineups: (ITeamMember | null)[][]) => void;
 }
 
 type FormationRow = {
@@ -30,10 +31,14 @@ const isSameMember = (left: ITeamMember | null, right: ITeamMember | null) => {
 
 const getMemberKey = (member: ITeamMember) => `${member.league}|${member.name}|${member.gender}`;
 
-const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
+const PhoenixFormation = ({ refreshKey, league, onLineupsChange }: PhoenixFormationProps) => {
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const [leagueGames, setLeagueGames] = useState<ILeagueGameType[]>([]);
   const [boxNames, setBoxNames] = useState<(ITeamMember | null)[]>([]);
+
+  useEffect(() => {
+    onLineupsChange?.([boxNames]);
+  }, [boxNames, onLineupsChange]);
 
   useEffect(() => {
     let active = true;
