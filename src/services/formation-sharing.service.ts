@@ -180,11 +180,13 @@ const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
 const deriveEncryptionKey = async ({
   privateKey,
   peerPublicKey,
+  peerPublicKeyJwk,
   localPublicKey,
   salt,
 }: {
   privateKey: CryptoKey;
   peerPublicKey: CryptoKey;
+  peerPublicKeyJwk: JsonWebKey;
   localPublicKey: JsonWebKey;
   salt: Uint8Array;
 }): Promise<CryptoKey> => {
@@ -194,7 +196,7 @@ const deriveEncryptionKey = async ({
     256
   );
   const hkdfKey = await window.crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"]);
-  const identities = [keyIdentity(localPublicKey), keyIdentity(await window.crypto.subtle.exportKey("jwk", peerPublicKey))]
+  const identities = [keyIdentity(localPublicKey), keyIdentity(peerPublicKeyJwk)]
     .sort()
     .join("|");
   return window.crypto.subtle.deriveKey(
@@ -244,6 +246,7 @@ export const createFormationShare = async ({
   const encryptionKey = await deriveEncryptionKey({
     privateKey: keyPair.privateKey,
     peerPublicKey: peerKey,
+    peerPublicKeyJwk: peerJwk,
     localPublicKey: ownJwk,
     salt,
   });
@@ -440,6 +443,7 @@ export const decryptFormationShare = async (
   const decryptionKey = await deriveEncryptionKey({
     privateKey: keyPair.privateKey,
     peerPublicKey: senderKey,
+    peerPublicKeyJwk: senderJwk,
     localPublicKey: ownJwk,
     salt,
   });
