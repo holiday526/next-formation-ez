@@ -13,18 +13,87 @@ import { toast } from "react-toastify";
 interface FormationSharingPanelProps {
   league: TLeague;
   lineups: (ITeamMember | null)[][] | undefined;
+  onReceivedFormationChange: (formation: IFormationShareBundle | null) => void;
 }
 
 const receivedShareStorageKey = (league: TLeague) => `next-formation-ez:received-share:${league}`;
+const peerPublicKeyStorageKey = "next-formation-ez:opponent-public-key";
+const peerPublicKeyTtlMs = 12 * 60 * 60 * 1000;
 
-const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) => {
+const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: FormationSharingPanelProps) => {
   const [publicKey, setPublicKey] = useState("");
   const [peerPublicKey, setPeerPublicKey] = useState("");
+  const [peerPublicKeyExpiresAt, setPeerPublicKeyExpiresAt] = useState<number | null>(null);
   const [encryptedShare, setEncryptedShare] = useState("");
   const [incomingShare, setIncomingShare] = useState("");
   const [receivedFormation, setReceivedFormation] = useState<IFormationShareBundle | null>(null);
   const [busy, setBusy] = useState(false);
   const [dartslivePart, setDartslivePart] = useState<1 | 2 | 3>(1);
+
+  useEffect(() => {
+    onReceivedFormationChange(receivedFormation);
+  }, [onReceivedFormationChange, receivedFormation]);
+
+  useEffect(() => {
+    let storedPeerKey: string | null;
+    try {
+      storedPeerKey = window.localStorage.getItem(peerPublicKeyStorageKey);
+    } catch (error) {
+      console.error("Could not read the saved opponent public key", error);
+      toast.error("Could not read the saved opponent public key from this browser.");
+      return;
+    }
+    if (!storedPeerKey) return;
+
+    try {
+      const saved = JSON.parse(storedPeerKey) as { publicKey?: unknown; expiresAt?: unknown };
+      if (
+        typeof saved.publicKey !== "string" ||
+        !saved.publicKey.trim() ||
+        typeof saved.expiresAt !== "number" ||
+        !Number.isFinite(saved.expiresAt)
+      ) {
+        throw new Error("The saved opponent public key is invalid.");
+      }
+      if (saved.expiresAt <= Date.now()) {
+        window.localStorage.removeItem(peerPublicKeyStorageKey);
+        return;
+      }
+      setPeerPublicKey(saved.publicKey);
+      setPeerPublicKeyExpiresAt(saved.expiresAt);
+    } catch (error) {
+      console.error("Could not restore the saved opponent public key", error);
+      toast.error("The saved opponent public key is invalid. Paste it again.");
+      try {
+        window.localStorage.removeItem(peerPublicKeyStorageKey);
+      } catch (removeError) {
+        console.error("Could not clear the invalid opponent public key", removeError);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (peerPublicKeyExpiresAt === null) return;
+
+    const expireKey = () => {
+      try {
+        window.localStorage.removeItem(peerPublicKeyStorageKey);
+      } catch (error) {
+        console.error("Could not remove the expired opponent public key", error);
+        toast.error("Could not remove the expired opponent public key from this browser.");
+      }
+      setPeerPublicKey("");
+      setPeerPublicKeyExpiresAt(null);
+    };
+    const delay = peerPublicKeyExpiresAt - Date.now();
+    if (delay <= 0) {
+      expireKey();
+      return;
+    }
+
+    const timeoutId = window.setTimeout(expireKey, delay);
+    return () => window.clearTimeout(timeoutId);
+  }, [peerPublicKeyExpiresAt]);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +159,43 @@ const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) 
     } catch (error) {
       console.error(`Could not copy ${label.toLowerCase()}`, error);
       toast.error("Clipboard access failed. Select and copy the text manually.");
+    }
+  };
+
+  const rememberPeerPublicKey = (value: string) => {
+    if (!value.trim()) {
+      try {
+        window.localStorage.removeItem(peerPublicKeyStorageKey);
+        setPeerPublicKeyExpiresAt(null);
+      } catch (error) {
+        console.error("Could not clear the saved opponent public key", error);
+        toast.error("Could not clear the saved opponent public key from this browser.");
+      }
+      return;
+    }
+
+    const expiresAt = Date.now() + peerPublicKeyTtlMs;
+    try {
+      window.localStorage.setItem(
+        peerPublicKeyStorageKey,
+        JSON.stringify({ publicKey: value, expiresAt })
+      );
+      setPeerPublicKeyExpiresAt(expiresAt);
+    } catch (error) {
+      console.error("Could not save the opponent public key", error);
+      toast.error("Could not save the opponent public key in this browser.");
+    }
+  };
+
+  const forgetPeerPublicKey = () => {
+    try {
+      window.localStorage.removeItem(peerPublicKeyStorageKey);
+      setPeerPublicKey("");
+      setPeerPublicKeyExpiresAt(null);
+      toast.success("Saved opponent public key forgotten.");
+    } catch (error) {
+      console.error("Could not forget the saved opponent public key", error);
+      toast.error("Could not clear the saved opponent public key from this browser.");
     }
   };
 
@@ -212,10 +318,30 @@ const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) 
           <textarea
             id="opponent-public-key"
             value={peerPublicKey}
-            onChange={(event) => setPeerPublicKey(event.target.value)}
+            onChange={(event) => {
+              setPeerPublicKey(event.target.value);
+              setPeerPublicKeyExpiresAt(null);
+            }}
+            onBlur={(event) => rememberPeerPublicKey(event.currentTarget.value)}
             className="min-h-20 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px] text-slate-300"
             placeholder="Paste the public key they shared with you"
           />
+          <div className="flex flex-wrap items-center gap-3 text-slate-400">
+            <span>
+              {peerPublicKeyExpiresAt
+                ? `Saved in this browser until ${new Date(peerPublicKeyExpiresAt).toLocaleTimeString()}.`
+                : "This key is saved in this browser for 12 hours when you leave the field."}
+            </span>
+            {(peerPublicKey || peerPublicKeyExpiresAt) && (
+              <button
+                type="button"
+                onClick={forgetPeerPublicKey}
+                className="text-rose-300 underline underline-offset-2"
+              >
+                Forget saved key
+              </button>
+            )}
+          </div>
           <button type="button" disabled={busy || !publicKey || !peerPublicKey || !lineups} onClick={() => void makeEncryptedShare()} className="self-start rounded border border-sky-800 bg-sky-950 px-3 py-2 text-sky-100 disabled:opacity-50">
             {busy ? "Working…" : "Create encrypted formation"}
           </button>
@@ -251,35 +377,9 @@ const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) 
         </section>
 
         {receivedFormation && (
-          <section className="flex flex-col gap-2 rounded border border-emerald-900 bg-emerald-950/30 p-3">
-            <h3 className="font-semibold text-emerald-200">Opponent’s formation</h3>
-            <p className="text-slate-400">
-              Received {new Date(receivedFormation.exportedAt).toLocaleString()}
-              {receivedFormation.part ? ` · Dartslive Part ${receivedFormation.part}` : " · Phoenix full formation"}.
-              {" "}Your own formation remains unchanged.
-            </p>
-            {(() => {
-              const offsets = new Map<number, number>();
-              return receivedFormation.games.map((game, index) => {
-                const lineupIndex = 0;
-                const lineup = receivedFormation.lineups[lineupIndex] ?? [];
-                const offset = offsets.get(lineupIndex) ?? 0;
-                const assignedPlayers = lineup
-                  .slice(offset, offset + game.gamePpl)
-                  .filter((member): member is ITeamMember => member !== null);
-                offsets.set(lineupIndex, offset + game.gamePpl);
-                return (
-                  <div key={`${game.part}-${game.match}-${index}`} className="border-t border-slate-800 pt-2">
-                    <div className="font-medium text-slate-200">{game.match}</div>
-                    <div className="text-slate-400">
-                      {game.gamePpl} player{game.gamePpl === 1 ? "" : "s"}
-                      {assignedPlayers.length > 0 ? ` · lineup: ${assignedPlayers.map((member) => member.name).join(", ")}` : ""}
-                    </div>
-                  </div>
-                );
-              });
-            })()}
-          </section>
+          <p className="text-emerald-200">
+            Opponent formation is shown beside yours below.
+          </p>
         )}
       </div>
     </details>
