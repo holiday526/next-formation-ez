@@ -11,6 +11,8 @@ import IosInstallGuide from "@/components/IosInstallGuide";
 import IphoneSafariNotice from "@/components/IphoneSafariNotice";
 import FormationSharingPanel from "@/components/formation/FormationSharingPanel";
 import { ITeamMember, TLeague } from "@/types/team.type";
+import { IFormationShareBundle } from "@/services/formation-sharing.service";
+import OpponentFormationView from "@/components/formation/OpponentFormationView";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,6 +35,7 @@ export default function Home() {
   const [lineupsByLeague, setLineupsByLeague] = useState<
     Partial<Record<TLeague, (ITeamMember | null)[][]>>
   >({});
+  const [receivedFormation, setReceivedFormation] = useState<IFormationShareBundle | null>(null);
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
@@ -98,7 +101,11 @@ export default function Home() {
               />
             ) : (
               <>
-                <FormationSharingPanel league={currentLeague} lineups={lineupsByLeague[currentLeague]} />
+                <FormationSharingPanel
+                  league={currentLeague}
+                  lineups={lineupsByLeague[currentLeague]}
+                  onReceivedFormationChange={setReceivedFormation}
+                />
                 <div className="flex justify-end">
                   <button
                     type="button"
@@ -108,7 +115,27 @@ export default function Home() {
                     Edit formation
                   </button>
                 </div>
-                {currentLeague === 'DARTSLIVE' ? (
+                {receivedFormation?.league === currentLeague ? (
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <section className="min-w-0">
+                      <h2 className="mb-2 font-semibold text-slate-200">My formation</h2>
+                      {currentLeague === 'DARTSLIVE' ? (
+                        <DartsliveFormation
+                          league="DARTSLIVE"
+                          refreshKey={refreshKey}
+                          onLineupsChange={handleDartsliveLineupsChange}
+                        />
+                      ) : (
+                        <PhoenixFormation
+                          league="PHOENIX"
+                          refreshKey={refreshKey}
+                          onLineupsChange={handlePhoenixLineupsChange}
+                        />
+                      )}
+                    </section>
+                    <OpponentFormationView formation={receivedFormation} />
+                  </div>
+                ) : currentLeague === 'DARTSLIVE' ? (
                   <DartsliveFormation
                     league="DARTSLIVE"
                     refreshKey={refreshKey}

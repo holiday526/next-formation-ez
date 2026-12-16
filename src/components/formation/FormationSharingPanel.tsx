@@ -13,11 +13,12 @@ import { toast } from "react-toastify";
 interface FormationSharingPanelProps {
   league: TLeague;
   lineups: (ITeamMember | null)[][] | undefined;
+  onReceivedFormationChange: (formation: IFormationShareBundle | null) => void;
 }
 
 const receivedShareStorageKey = (league: TLeague) => `next-formation-ez:received-share:${league}`;
 
-const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) => {
+const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: FormationSharingPanelProps) => {
   const [publicKey, setPublicKey] = useState("");
   const [peerPublicKey, setPeerPublicKey] = useState("");
   const [encryptedShare, setEncryptedShare] = useState("");
@@ -25,6 +26,10 @@ const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) 
   const [receivedFormation, setReceivedFormation] = useState<IFormationShareBundle | null>(null);
   const [busy, setBusy] = useState(false);
   const [dartslivePart, setDartslivePart] = useState<1 | 2 | 3>(1);
+
+  useEffect(() => {
+    onReceivedFormationChange(receivedFormation);
+  }, [onReceivedFormationChange, receivedFormation]);
 
   useEffect(() => {
     let active = true;
@@ -251,35 +256,9 @@ const FormationSharingPanel = ({ league, lineups }: FormationSharingPanelProps) 
         </section>
 
         {receivedFormation && (
-          <section className="flex flex-col gap-2 rounded border border-emerald-900 bg-emerald-950/30 p-3">
-            <h3 className="font-semibold text-emerald-200">Opponent’s formation</h3>
-            <p className="text-slate-400">
-              Received {new Date(receivedFormation.exportedAt).toLocaleString()}
-              {receivedFormation.part ? ` · Dartslive Part ${receivedFormation.part}` : " · Phoenix full formation"}.
-              {" "}Your own formation remains unchanged.
-            </p>
-            {(() => {
-              const offsets = new Map<number, number>();
-              return receivedFormation.games.map((game, index) => {
-                const lineupIndex = 0;
-                const lineup = receivedFormation.lineups[lineupIndex] ?? [];
-                const offset = offsets.get(lineupIndex) ?? 0;
-                const assignedPlayers = lineup
-                  .slice(offset, offset + game.gamePpl)
-                  .filter((member): member is ITeamMember => member !== null);
-                offsets.set(lineupIndex, offset + game.gamePpl);
-                return (
-                  <div key={`${game.part}-${game.match}-${index}`} className="border-t border-slate-800 pt-2">
-                    <div className="font-medium text-slate-200">{game.match}</div>
-                    <div className="text-slate-400">
-                      {game.gamePpl} player{game.gamePpl === 1 ? "" : "s"}
-                      {assignedPlayers.length > 0 ? ` · lineup: ${assignedPlayers.map((member) => member.name).join(", ")}` : ""}
-                    </div>
-                  </div>
-                );
-              });
-            })()}
-          </section>
+          <p className="text-emerald-200">
+            Opponent formation is shown beside yours below.
+          </p>
         )}
       </div>
     </details>
