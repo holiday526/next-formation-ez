@@ -8,6 +8,7 @@ import PhoenixFormation from "@/components/formation/PhoenixFormation";
 import Head from "next/head";
 import LeagueFormationEditor from "@/components/formation/LeagueFormationEditor";
 import IosInstallGuide from "@/components/IosInstallGuide";
+import IphoneSafariNotice from "@/components/IphoneSafariNotice";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function Home() {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
       <div className="flex w-full flex-col min-h-dvh">
+        <IphoneSafariNotice />
         <header className="border-b border-slate-800 px-4 py-2 sm:px-6 lg:px-10">
           <div className="flex items-center justify-center">
             <h1 className="text-lg font-bold text-slate-200">
