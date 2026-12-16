@@ -13,7 +13,12 @@ interface PhoenixFormationProps {
   league: TLeague;
 }
 
-type FormationRow = { rowIndexes: number[]; gameName: string };
+type FormationRow = {
+  rowIndexes: number[];
+  gameName: string;
+  femaleOnly: boolean;
+  femaleRequired: boolean;
+};
 
 const DRAG_MEMBER_TYPE = "application/x-team-member";
 const DRAG_BOX_INDEX_TYPE = "application/x-box-index";
@@ -72,6 +77,8 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
         return {
           rowIndexes: row,
           gameName: game.match,
+          femaleOnly: Boolean(game.femaleOnly),
+          femaleRequired: Boolean(game.femaleRequired),
         };
       })
       .filter((row) => row.rowIndexes.length > 0);
@@ -113,19 +120,19 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
   const getRestrictionMessages = (nextBoxes: (ITeamMember | null)[]) => {
     const messages: string[] = [];
 
-    [0, 1, 4].forEach((gameIndex) => {
-      const row = rows[gameIndex];
-      if (!row) return;
-
+    rows.forEach((row) => {
       const participants = row.rowIndexes
         .map((rowIndex) => nextBoxes[rowIndex])
         .filter((member): member is ITeamMember => Boolean(member));
 
-      const isGameFilled = participants.length === row.rowIndexes.length;
       const hasFemaleMember = participants.some((member) => member.gender === "F");
 
-      if (isGameFilled && !hasFemaleMember) {
-        messages.push(`Game ${gameIndex + 1} (${row.gameName}) requires at least one female member.`);
+      if (row.femaleOnly && participants.some((member) => member.gender !== "F")) {
+        messages.push(`${row.gameName} is a female-only game.`);
+      }
+
+      if (row.femaleRequired && participants.length === row.rowIndexes.length && !hasFemaleMember) {
+        messages.push(`${row.gameName} requires at least one female member.`);
       }
     });
 
@@ -312,7 +319,7 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
 
     rows.forEach((row, gameIndex) => {
       const slotsNeeded = row.rowIndexes.length;
-      const isFemaleRequired = [0, 1, 4].includes(gameIndex);
+      const isFemaleRequired = row.femaleRequired || row.femaleOnly;
       const isGame4 = gameIndex === 3;
       const isLateGame = gameIndex >= 4 && gameIndex <= 8;
 
@@ -320,6 +327,7 @@ const PhoenixFormation = ({ refreshKey, league }: PhoenixFormationProps) => {
       const availableMembers = members.filter((member) => {
         if (isGame4 && game3MemberKeys.has(getMemberKey(member))) return false;
         if (isLateGame && lateGameUsedKeys.has(getMemberKey(member))) return false;
+        if (row.femaleOnly && member.gender !== "F") return false;
         return true;
       });
 

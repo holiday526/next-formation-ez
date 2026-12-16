@@ -18,9 +18,15 @@ const FORMATIONS = {
 } as const;
 
 type FormationKey = keyof typeof FORMATIONS;
-type FormationRow = { rowIndexes: number[]; gameName: string; gameIndex: number };
+type FormationRow = {
+  rowIndexes: number[];
+  gameName: string;
+  gameIndex: number;
+  femaleOnly: boolean;
+  femaleRequired: boolean;
+};
 
-const BOX_COUNT = Math.max(...Object.values(FORMATIONS).flat(2));
+const DEFAULT_BOX_COUNT = Math.max(...Object.values(FORMATIONS).flat(2));
 
 const DRAG_MEMBER_TYPE = "application/x-team-member";
 const DRAG_BOX_INDEX_TYPE = "application/x-box-index";
@@ -31,9 +37,9 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
   const [activeFormation, setActiveFormation] = useState<FormationKey>(1);
 
   const [boxNamesByFormation, setBoxNamesByFormation] = useState<Record<FormationKey, (ITeamMember | null)[]>>({
-    1: Array(BOX_COUNT).fill(null),
-    2: Array(BOX_COUNT).fill(null),
-    3: Array(BOX_COUNT).fill(null),
+    1: Array(DEFAULT_BOX_COUNT).fill(null),
+    2: Array(DEFAULT_BOX_COUNT).fill(null),
+    3: Array(DEFAULT_BOX_COUNT).fill(null),
   });
 
   const boxNames = boxNamesByFormation[activeFormation];
@@ -77,10 +83,13 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
     const partGames = leagueGames.filter((game) => Number(game.part) === activeFormation);
 
     if (partGames.length === 0) {
+      if (leagueGames.length > 0) return [];
       return FORMATIONS[activeFormation].map((row, index) => ({
         rowIndexes: row.map((n) => n - 1),
         gameName: `Game ${index + 1}`,
         gameIndex: index,
+        femaleOnly: false,
+        femaleRequired: false,
       }));
     }
 
@@ -89,7 +98,6 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
       .map((game, gameIndex) => {
         const count = Math.max(1, game.gamePpl);
         const row = Array.from({ length: count }, (_, index) => nextSlot + index)
-          .filter((slot) => slot <= BOX_COUNT)
           .map((slot) => slot - 1);
 
         nextSlot += count;
@@ -97,6 +105,8 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
           rowIndexes: row,
           gameName: game.match,
           gameIndex: gameIndex,
+          femaleOnly: Boolean(game.femaleOnly),
+          femaleRequired: Boolean(game.femaleRequired),
         };
       })
       .filter((row) => row.rowIndexes.length > 0);
@@ -107,40 +117,41 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
           rowIndexes: row.map((n) => n - 1),
           gameName: `Game ${index + 1}`,
           gameIndex: index,
+          femaleOnly: false,
+          femaleRequired: false,
         }));
   }, [activeFormation, leagueGames]);
+
+  const requiredBoxCount = rows.reduce((total, row) => total + row.rowIndexes.length, 0);
+
+  useEffect(() => {
+    setBoxNamesByFormation((previous) => {
+      const current = previous[activeFormation];
+      if (current.length === requiredBoxCount) return previous;
+      return {
+        ...previous,
+        [activeFormation]: Array.from({ length: requiredBoxCount }, (_, index) => current[index] ?? null),
+      };
+    });
+  }, [activeFormation, requiredBoxCount]);
 
   const getRestrictionMessages = (nextBoxes: (ITeamMember | null)[]) => {
     const messages: string[] = [];
 
-    if (activeFormation === 1) {
-      const mixedMatch = rows[2];
-      if (mixedMatch) {
-        const participants = mixedMatch.rowIndexes
-          .map((rowIndex) => nextBoxes[rowIndex])
-          .filter((member): member is ITeamMember => Boolean(member));
+    rows.forEach((row) => {
+      const participants = row.rowIndexes
+        .map((rowIndex) => nextBoxes[rowIndex])
+        .filter((member): member is ITeamMember => Boolean(member));
+      const hasFemaleMember = participants.some((member) => member.gender === "F");
 
-        const isGameFilled = participants.length === mixedMatch.rowIndexes.length;
-        const hasFemaleMember = participants.some((member) => member.gender === "F");
-
-        if (isGameFilled && !hasFemaleMember) {
-          messages.push(`${mixedMatch.gameName} requires at least one female player.`);
-        }
+      if (row.femaleOnly && participants.some((member) => member.gender !== "F")) {
+        messages.push(`${row.gameName} is a female-only game.`);
       }
-    }
 
-    if (activeFormation === 3) {
-      const femaleSingleMatch = rows[0];
-      if (femaleSingleMatch) {
-        const invalidMembers = femaleSingleMatch.rowIndexes
-          .map((rowIndex) => nextBoxes[rowIndex])
-          .filter((member): member is ITeamMember => member !== null && member.gender !== "F");
-
-        if (invalidMembers.length > 0) {
-          messages.push(`${femaleSingleMatch.gameName} is a female-only match.`);
-        }
+      if (row.femaleRequired && participants.length === row.rowIndexes.length && !hasFemaleMember) {
+        messages.push(`${row.gameName} requires at least one female player.`);
       }
-    }
+    });
 
     return messages;
   };
@@ -267,7 +278,7 @@ const DartsliveFormation = ({ refreshKey, league }: DartsliveFormationProps) => 
           onClick={() =>
             setBoxNamesByFormation((prev) => ({
               ...prev,
-              [activeFormation]: Array(BOX_COUNT).fill(null),
+              [activeFormation]: Array(requiredBoxCount).fill(null),
             }))
           }
           className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
