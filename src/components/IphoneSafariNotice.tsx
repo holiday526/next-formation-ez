@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 
-function isIphoneUsingSafari(): boolean {
+function isAppleMobileDevice(): boolean {
+  const { userAgent, platform, maxTouchPoints } = window.navigator;
+  return (
+    /iPhone|iPad|iPod/i.test(userAgent) ||
+    (platform === "MacIntel" && maxTouchPoints > 1)
+  );
+}
+
+function isUsingSafari(): boolean {
   const userAgent = window.navigator.userAgent;
   return (
-    /iPhone/i.test(userAgent) &&
     /Safari/i.test(userAgent) &&
-    !/(CriOS|FxiOS|EdgiOS|OPiOS|Ddg)/i.test(userAgent)
+    !/(CriOS|FxiOS|EdgiOS|OPiOS|Ddg|DuckDuckGo|Brave|Chrome|Chromium|Edg|OPR|Firefox)/i.test(userAgent)
   );
 }
 
@@ -13,7 +20,7 @@ export default function IphoneSafariNotice() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    setIsVisible(/iPhone/i.test(window.navigator.userAgent) && !isIphoneUsingSafari());
+    setIsVisible(isAppleMobileDevice() && !isUsingSafari());
   }, []);
 
   if (!isVisible) return null;
@@ -23,7 +30,11 @@ export default function IphoneSafariNotice() {
       role="status"
       className="flex items-center justify-between gap-4 bg-amber-400 px-4 py-2 text-sm text-slate-950 sm:px-6 lg:px-10"
     >
-      <p>For the best experience on iPhone, please open this app in Safari.</p>
+      <p>
+        For the best experience on iPhone or iPad, open this page in Safari and
+        add it to your Home Screen. Use your browser&apos;s Share or More menu to
+        choose “Open in Safari” if available.
+      </p>
       <button
         type="button"
         onClick={() => setIsVisible(false)}
