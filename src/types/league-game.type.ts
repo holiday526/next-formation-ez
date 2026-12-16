@@ -5,4 +5,6 @@ export interface ILeagueGameType {
   part: 1 | 2 | 3 | 'A' | 'B' | 'C';
   match: string;
   gamePpl: number;
+  femaleOnly?: boolean;
+  femaleRequired?: boolean;
 }

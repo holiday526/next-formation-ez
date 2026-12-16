@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import DartsliveFormation from "@/components/formation/DartsliveFormation";
 import PhoenixFormation from "@/components/formation/PhoenixFormation";
 import Head from "next/head";
+import LeagueFormationEditor from "@/components/formation/LeagueFormationEditor";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,6 +25,7 @@ export default function Home() {
 
   const [currentLeague, setCurrentLeague] = useState<'DARTSLIVE' | 'PHOENIX'>('DARTSLIVE');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isEditingFormation, setIsEditingFormation] = useState(false);
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
@@ -67,10 +69,32 @@ export default function Home() {
         <main className="px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className="mx-auto w-full max-w-7xl space-y-2">
             <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
-            {currentLeague === 'DARTSLIVE' ? (
-              <DartsliveFormation league="DARTSLIVE" refreshKey={refreshKey} />
+            {isEditingFormation ? (
+              <LeagueFormationEditor
+                league={currentLeague}
+                onCancel={() => setIsEditingFormation(false)}
+                onSaved={() => {
+                  setIsEditingFormation(false);
+                  setRefreshKey((key) => key + 1);
+                }}
+              />
             ) : (
-              <PhoenixFormation league="PHOENIX" refreshKey={refreshKey} />
+              <>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingFormation(true)}
+                    className="rounded border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                  >
+                    Edit formation
+                  </button>
+                </div>
+                {currentLeague === 'DARTSLIVE' ? (
+                  <DartsliveFormation league="DARTSLIVE" refreshKey={refreshKey} />
+                ) : (
+                  <PhoenixFormation league="PHOENIX" refreshKey={refreshKey} />
+                )}
+              </>
             )}
           </div>
         </main>

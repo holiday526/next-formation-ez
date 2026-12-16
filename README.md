@@ -4,6 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 - The home experience is mobile-first (`viewport-fit=cover`) and optimized for phone screens first, with larger breakpoints layered on top.
 - Formation components are rendered only for the selected league to avoid unnecessary first-load background work.
+- Use **Edit formation** to add, remove, reorder, rename, and resize games, configure female-only games and games that require at least one female player, and assign Dartslive games to Parts 1–3. Saved formations are stored locally in the browser with IndexedDB and remain available after closing the app.
 
 ## Getting Started
 
