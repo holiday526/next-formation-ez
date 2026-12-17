@@ -2,6 +2,7 @@ import { faCopy, faPaste } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import Collapse from "@/components/collapse/Collapse";
 import {
   createFormationShare,
   createLocalFormationBundle,
@@ -205,11 +206,8 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
   const opponentPinComplete = opponentPin.every((digit) => /^\d$/.test(digit));
 
   return (
-    <details className="rounded border border-slate-700 bg-slate-900/60 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-slate-200">
-        Securely share formation
-      </summary>
-      <div className="mt-4 flex flex-col gap-4 gap-y-8 text-xs text-slate-300">
+    <Collapse title="SECURELY SHARE FORMATION">
+      <div className="flex flex-col gap-4 gap-y-8 text-xs text-slate-300">
         <p className="text-slate-400">
           Exchange 6-digit PINs with your opponent. Formation data stays on your device and is not sent to a server.
         </p>
@@ -330,7 +328,7 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
           <p className="text-emerald-200">Opponent formation is shown beside yours below.</p>
         )}
       </div>
-    </details>
+    </Collapse>
   );
 };
 
