@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 interface CollapseProps {
-  title: string;
+  title: React.ReactNode;
   children: React.ReactNode;
   defaultOpen?: boolean;
 }

@@ -5,11 +5,16 @@ import TeamMemberAltPill from "@/components/pill/TeamMemberAltPill";
 import { getLeagueGames } from "@/services/league-game.service";
 import { ILeagueGameType } from "@/types/league-game.type";
 import { toast } from "react-toastify";
+import { IFormationShareBundle } from "@/services/formation-sharing.service";
 
 interface DartsliveFormationProps {
   refreshKey?: number;
   league: TLeague;
   onLineupsChange?: (lineups: (ITeamMember | null)[][]) => void;
+  opponentFormation?: IFormationShareBundle | null;
+  onActivePartChange?: (part: 1 | 2 | 3) => void;
+  activePart?: 1 | 2 | 3;
+  teamName?: string;
 }
 
 const FORMATIONS = {
@@ -32,7 +37,15 @@ const DEFAULT_BOX_COUNT = Math.max(...Object.values(FORMATIONS).flat(2));
 const DRAG_MEMBER_TYPE = "application/x-team-member";
 const DRAG_BOX_INDEX_TYPE = "application/x-box-index";
 
-const DartsliveFormation = ({ refreshKey, league, onLineupsChange }: DartsliveFormationProps) => {
+const DartsliveFormation = ({
+  refreshKey,
+  league,
+  onLineupsChange,
+  opponentFormation,
+  onActivePartChange,
+  activePart,
+  teamName = "Darts Team",
+}: DartsliveFormationProps) => {
   const [members, setMembers] = useState<ITeamMember[]>([]);
   const [leagueGames, setLeagueGames] = useState<ILeagueGameType[]>([]);
   const [activeFormation, setActiveFormation] = useState<FormationKey>(1);
@@ -52,6 +65,14 @@ const DartsliveFormation = ({ refreshKey, league, onLineupsChange }: DartsliveFo
       boxNamesByFormation[3],
     ]);
   }, [boxNamesByFormation, onLineupsChange]);
+
+  useEffect(() => {
+    onActivePartChange?.(activeFormation);
+  }, [activeFormation, onActivePartChange]);
+
+  useEffect(() => {
+    if (activePart) setActiveFormation(activePart);
+  }, [activePart]);
 
   useEffect(() => {
     let active = true;
@@ -248,8 +269,16 @@ const DartsliveFormation = ({ refreshKey, league, onLineupsChange }: DartsliveFo
     return "bg-slate-700 text-white";
   };
 
+  const opponentLineup =
+    opponentFormation?.league === "DARTSLIVE" &&
+    opponentFormation.part === activeFormation
+      ? opponentFormation.lineups[0] ?? []
+      : null;
+  const opponentTeamName = opponentFormation?.teamName ?? "Darts Team";
+  let opponentOffset = 0;
+
   return (
-    <div className="flex flex-col gap-y-3">
+    <div id="dartslive-formation" className="flex flex-col gap-y-3">
       <div className="text-slate-300 uppercase">Members</div>
       <div className="flex flex-wrap gap-2">
         {availableMembers.map((member, idx) => (
@@ -296,30 +325,89 @@ const DartsliveFormation = ({ refreshKey, league, onLineupsChange }: DartsliveFo
         </button>
       </div>
 
-      {rows.map(({ rowIndexes, gameName }, rowIdx) => (
-        <div key={`${activeFormation}-${rowIdx}`} className="flex flex-col gap-2">
-          <div className="text-xs text-slate-400">{gameName}</div>
-          <div
-            className="grid gap-2"
-            style={{ gridTemplateColumns: `repeat(${rowIndexes.length}, minmax(0, 1fr))` }}
-          >
-            {rowIndexes.map((boxIndex) => (
-              <div
-                key={boxIndex}
-                draggable={Boolean(boxNames[boxIndex])}
-                onDragStart={(e) => onDragStartBox(e, boxIndex)}
-                onDragOver={onDragOverBox}
-                onDrop={(e) => onDropToBox(e, boxIndex)}
-                onDoubleClick={() => onDoubleClickBox(boxIndex)}
-                className={`rounded border border-slate-700 p-3 min-h-12 transition-colors ${getGenderBgClass(boxNames[boxIndex]?.gender ?? null)
-                  } ${boxNames[boxIndex] ? "cursor-move" : ""} select-none`}
-              >
-                {boxNames[boxIndex]?.name ?? "NULL"}
+      {opponentLineup ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0 flex flex-col gap-2">
+            <div className="max-w-full break-words text-[10px] font-semibold text-slate-300">{teamName}</div>
+            {rows.map(({ rowIndexes, gameName }, rowIdx) => (
+              <div key={`user-${activeFormation}-${rowIdx}`} className="flex flex-col gap-1">
+                <div className="text-xs text-slate-400">{gameName}</div>
+                <div className="flex flex-col gap-1">
+                  {rowIndexes.map((boxIndex) => (
+                    <div
+                      key={boxIndex}
+                      draggable={Boolean(boxNames[boxIndex])}
+                      onDragStart={(e) => onDragStartBox(e, boxIndex)}
+                      onDragOver={onDragOverBox}
+                      onDrop={(e) => onDropToBox(e, boxIndex)}
+                      onDoubleClick={() => onDoubleClickBox(boxIndex)}
+                      className={`min-w-0 rounded border border-slate-700 p-2 text-center text-xs transition-colors ${getGenderBgClass(boxNames[boxIndex]?.gender ?? null)
+                        } ${boxNames[boxIndex] ? "cursor-move" : ""} select-none`}
+                    >
+                      {boxNames[boxIndex]?.name ?? "—"}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
+          <div className="min-w-0 flex flex-col gap-2">
+            <div className="max-w-full break-words text-[10px] font-semibold text-sky-300">
+              {opponentTeamName}
+            </div>
+            {rows.map(({ rowIndexes, gameName }, rowIdx) => {
+              const opponentPlayers = opponentLineup.slice(opponentOffset, opponentOffset + rowIndexes.length);
+              opponentOffset += rowIndexes.length;
+              return (
+                <div key={`opponent-${activeFormation}-${rowIdx}`} className="flex flex-col gap-1">
+                  <div className="text-xs text-slate-400">{gameName}</div>
+                  <div className="flex flex-col gap-1">
+                    {opponentPlayers.map((member, opponentIndex) => (
+                      <div
+                        key={`${member?.name ?? "opponent-empty"}-${opponentIndex}`}
+                        className={`min-w-0 rounded border p-2 text-center text-xs text-white ${
+                          member?.gender === "F"
+                            ? "border-pink-400 bg-pink-600"
+                            : member?.gender === "M"
+                              ? "border-blue-400 bg-blue-600"
+                              : "border-slate-700 bg-slate-800"
+                        }`}
+                      >
+                        {member?.name ?? "—"}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ))}
+      ) : (
+        rows.map(({ rowIndexes, gameName }, rowIdx) => (
+          <div key={`${activeFormation}-${rowIdx}`} className="flex flex-col gap-2">
+            <div className="text-xs text-slate-400">{gameName}</div>
+            <div
+              className="grid gap-2"
+              style={{ gridTemplateColumns: `repeat(${rowIndexes.length}, minmax(0, 1fr))` }}
+            >
+              {rowIndexes.map((boxIndex) => (
+                <div
+                  key={boxIndex}
+                  draggable={Boolean(boxNames[boxIndex])}
+                  onDragStart={(e) => onDragStartBox(e, boxIndex)}
+                  onDragOver={onDragOverBox}
+                  onDrop={(e) => onDropToBox(e, boxIndex)}
+                  onDoubleClick={() => onDoubleClickBox(boxIndex)}
+                  className={`rounded border border-slate-700 p-3 min-h-12 transition-colors ${getGenderBgClass(boxNames[boxIndex]?.gender ?? null)
+                    } ${boxNames[boxIndex] ? "cursor-move" : ""} select-none`}
+                >
+                  {boxNames[boxIndex]?.name ?? "NULL"}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 };

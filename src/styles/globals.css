@@ -58,3 +58,16 @@ body {
 .Toastify__close-button:hover {
   color: #cbd5e1; /* slate-300 */
 }
+
+.formation-needs-completion {
+  border-radius: 0.5rem;
+  outline: 2px solid #3b82f6;
+  outline-offset: 6px;
+  animation: formation-completion-pulse 0.8s ease-in-out 2;
+}
+
+@keyframes formation-completion-pulse {
+  50% {
+    outline-color: #60a5fa;
+  }
+}

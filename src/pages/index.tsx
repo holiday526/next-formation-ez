@@ -12,7 +12,7 @@ import IphoneSafariNotice from "@/components/IphoneSafariNotice";
 import FormationSharingPanel from "@/components/formation/FormationSharingPanel";
 import { ITeamMember, TLeague } from "@/types/team.type";
 import { IFormationShareBundle } from "@/services/formation-sharing.service";
-import OpponentFormationView from "@/components/formation/OpponentFormationView";
+import { getTeamName } from "@/services/team-name.service";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,6 +36,21 @@ export default function Home() {
     Partial<Record<TLeague, (ITeamMember | null)[][]>>
   >({});
   const [receivedFormation, setReceivedFormation] = useState<IFormationShareBundle | null>(null);
+  const [activeDartslivePart, setActiveDartslivePart] = useState<1 | 2 | 3>(1);
+  const [teamName, setTeamName] = useState(() => getTeamName("DARTSLIVE"));
+
+  const handleIncompleteFormation = (league: TLeague, part?: 1 | 2 | 3) => {
+    if (league === "DARTSLIVE" && part) setActiveDartslivePart(part);
+    setIsEditingFormation(false);
+    window.setTimeout(() => {
+      const target = document.getElementById(
+        league === "DARTSLIVE" ? "dartslive-formation" : "phoenix-formation"
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      target?.classList.add("formation-needs-completion");
+      window.setTimeout(() => target?.classList.remove("formation-needs-completion"), 1600);
+    }, 50);
+  };
 
   const handleMemberUpdated = () => {
     // Handle member update logic here
@@ -82,14 +97,18 @@ export default function Home() {
             <IosInstallGuide />
           </div>
           <div className="grid grid-cols-2 items-center justify-items-center mt-2 text-xs text-slate-500">
-            <div className={clsx(currentLeague === 'DARTSLIVE' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('DARTSLIVE') }}>Dartslive</div>
-            <div className={clsx(currentLeague === 'PHOENIX' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('PHOENIX') }}>Phoenix Darts</div>
+            <div className={clsx(currentLeague === 'DARTSLIVE' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('DARTSLIVE'); setTeamName(getTeamName('DARTSLIVE')); }}>Dartslive</div>
+            <div className={clsx(currentLeague === 'PHOENIX' ? 'font-bold text-slate-200 underline' : '', 'cursor-pointer')} onClick={() => { setCurrentLeague('PHOENIX'); setTeamName(getTeamName('PHOENIX')); }}>Phoenix Darts</div>
           </div>
         </header>
 
         <main className="px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className="mx-auto w-full max-w-7xl space-y-2">
-            <TeamSquadCollapse league={currentLeague} onMemberUpdated={handleMemberUpdated} />
+            <TeamSquadCollapse
+              league={currentLeague}
+              onMemberUpdated={handleMemberUpdated}
+              onTeamNameChange={setTeamName}
+            />
             {isEditingFormation ? (
               <LeagueFormationEditor
                 league={currentLeague}
@@ -105,6 +124,17 @@ export default function Home() {
                   league={currentLeague}
                   lineups={lineupsByLeague[currentLeague]}
                   onReceivedFormationChange={setReceivedFormation}
+                  activeDartslivePart={activeDartslivePart}
+                  onActiveDartslivePartChange={setActiveDartslivePart}
+                  onIncompleteFormation={handleIncompleteFormation}
+                  teamName={teamName}
+                  onOpponentFormationReady={() => {
+                    window.setTimeout(() => {
+                      document.getElementById(
+                        currentLeague === "DARTSLIVE" ? "dartslive-formation" : "phoenix-formation"
+                      )?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }, 50);
+                  }}
                 />
                 <div className="flex justify-end">
                   <button
@@ -115,37 +145,32 @@ export default function Home() {
                     Edit formation
                   </button>
                 </div>
-                {receivedFormation?.league === currentLeague ? (
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <section className="min-w-0">
-                      <h2 className="mb-2 font-semibold text-slate-200">My formation</h2>
-                      {currentLeague === 'DARTSLIVE' ? (
-                        <DartsliveFormation
-                          league="DARTSLIVE"
-                          refreshKey={refreshKey}
-                          onLineupsChange={handleDartsliveLineupsChange}
-                        />
-                      ) : (
-                        <PhoenixFormation
-                          league="PHOENIX"
-                          refreshKey={refreshKey}
-                          onLineupsChange={handlePhoenixLineupsChange}
-                        />
-                      )}
-                    </section>
-                    <OpponentFormationView formation={receivedFormation} />
-                  </div>
-                ) : currentLeague === 'DARTSLIVE' ? (
+                {currentLeague === 'DARTSLIVE' ? (
                   <DartsliveFormation
                     league="DARTSLIVE"
                     refreshKey={refreshKey}
                     onLineupsChange={handleDartsliveLineupsChange}
+                    opponentFormation={
+                      receivedFormation?.league === "DARTSLIVE" &&
+                      receivedFormation.part === activeDartslivePart
+                        ? receivedFormation
+                        : null
+                    }
+                    onActivePartChange={setActiveDartslivePart}
+                    activePart={activeDartslivePart}
+                    teamName={teamName}
                   />
                 ) : (
                   <PhoenixFormation
                     league="PHOENIX"
                     refreshKey={refreshKey}
                     onLineupsChange={handlePhoenixLineupsChange}
+                    opponentFormation={
+                      receivedFormation?.league === "PHOENIX"
+                        ? receivedFormation
+                        : null
+                    }
+                    teamName={teamName}
                   />
                 )}
               </>

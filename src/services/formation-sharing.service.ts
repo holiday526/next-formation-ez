@@ -11,6 +11,7 @@ const MAX_PLAINTEXT_LENGTH = 1_000_000;
 export interface IFormationShareBundle {
   version: 1;
   league: TLeague;
+  teamName: string;
   part?: 1 | 2 | 3;
   exportedAt: string;
   games: ILeagueGameType[];
@@ -72,6 +73,15 @@ export const getOwnSharingPin = (): string => {
   let pin = window.localStorage.getItem(OWN_PIN_STORE);
   if (pin && /^\d{6}$/.test(pin)) return pin;
   pin = String(window.crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+  window.localStorage.setItem(OWN_PIN_STORE, pin);
+  return pin;
+};
+
+export const renewOwnSharingPin = (): string => {
+  let pin: string;
+  do {
+    pin = String(window.crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+  } while (pin === window.localStorage.getItem(OWN_PIN_STORE));
   window.localStorage.setItem(OWN_PIN_STORE, pin);
   return pin;
 };
@@ -152,7 +162,11 @@ const validateBundle = (value: unknown): IFormationShareBundle => {
   if (assignments.length !== expectedSlots || assignments.some((member) => member === null)) {
     throw new Error("The formation does not include every player assignment.");
   }
-  return value as IFormationShareBundle;
+  const teamName =
+    "teamName" in value && typeof value.teamName === "string"
+      ? value.teamName.trim().slice(0, 60)
+      : "Darts Team";
+  return { ...value, teamName: teamName || "Darts Team" } as IFormationShareBundle;
 };
 
 export const decryptFormationShare = async (
@@ -201,10 +215,12 @@ export const createLocalFormationBundle = async ({
   league,
   lineups,
   part,
+  teamName,
 }: {
   league: TLeague;
   lineups: (ITeamMember | null)[][];
   part?: 1 | 2 | 3;
+  teamName: string;
 }): Promise<IFormationShareBundle> => {
   const allGames = await getLeagueGames({ league });
   if (league === "DARTSLIVE" && part !== 1 && part !== 2 && part !== 3) {
@@ -222,6 +238,7 @@ export const createLocalFormationBundle = async ({
   return {
     version: 1,
     league,
+    teamName: teamName.trim().slice(0, 60),
     ...(league === "DARTSLIVE" ? { part } : {}),
     exportedAt: new Date().toISOString(),
     games: selectedGames,
