@@ -1,14 +1,15 @@
+import { faCopy, faPaste } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import {
   createFormationShare,
   createLocalFormationBundle,
   decryptFormationShare,
-  getOwnSharingPublicKey,
+  getOwnSharingPin,
   IFormationShareBundle,
-  renewSharingKey,
 } from "@/services/formation-sharing.service";
 import { ITeamMember, TLeague } from "@/types/team.type";
-import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
 
 interface FormationSharingPanelProps {
   league: TLeague;
@@ -17,140 +18,104 @@ interface FormationSharingPanelProps {
 }
 
 const receivedShareStorageKey = (league: TLeague) => `next-formation-ez:received-share:${league}`;
-const peerPublicKeyStorageKey = "next-formation-ez:opponent-public-key";
-const peerPublicKeyTtlMs = 12 * 60 * 60 * 1000;
+
+const PinBoxes = ({
+  value,
+  onChange,
+  label,
+}: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  label: string;
+}) => {
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const complete = value.every((digit) => /^\d$/.test(digit));
+
+  const setDigit = (index: number, digit: string) => {
+    const next = [...value];
+    next[index] = digit;
+    onChange(next);
+  };
+
+  return (
+    <div role="group" aria-label={label} className="flex gap-2">
+      {value.map((digit, index) => (
+        <input
+          key={index}
+          ref={(element) => { refs.current[index] = element; }}
+          aria-label={`${label} digit ${index + 1}`}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={1}
+          value={digit}
+          onChange={(event) => {
+            const nextDigit = event.target.value.replace(/\D/g, "").slice(-1);
+            setDigit(index, nextDigit);
+            if (nextDigit && index < 5) refs.current[index + 1]?.focus();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && !digit && index > 0) {
+              refs.current[index - 1]?.focus();
+            }
+          }}
+          onPaste={(event) => {
+            const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+            if (digits) {
+              event.preventDefault();
+              onChange(Array.from({ length: 6 }, (_, digitIndex) => digits[digitIndex] ?? ""));
+              refs.current[Math.min(digits.length, 5)]?.focus();
+            }
+          }}
+          className={`h-10 w-10 rounded border bg-slate-950 text-center text-lg font-semibold text-slate-100 outline-none ${
+            complete ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-700 focus:border-blue-500"
+          }`}
+        />
+      ))}
+    </div>
+  );
+};
 
 const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: FormationSharingPanelProps) => {
-  const [publicKey, setPublicKey] = useState("");
-  const [peerPublicKey, setPeerPublicKey] = useState("");
-  const [peerPublicKeyExpiresAt, setPeerPublicKeyExpiresAt] = useState<number | null>(null);
+  const [ownPin, setOwnPin] = useState("");
+  const [opponentPin, setOpponentPin] = useState<string[]>(Array(6).fill(""));
   const [encryptedShare, setEncryptedShare] = useState("");
   const [incomingShare, setIncomingShare] = useState("");
   const [receivedFormation, setReceivedFormation] = useState<IFormationShareBundle | null>(null);
   const [busy, setBusy] = useState(false);
   const [dartslivePart, setDartslivePart] = useState<1 | 2 | 3>(1);
 
-  useEffect(() => {
-    onReceivedFormationChange(receivedFormation);
-  }, [onReceivedFormationChange, receivedFormation]);
+  useEffect(() => { onReceivedFormationChange(receivedFormation); }, [onReceivedFormationChange, receivedFormation]);
 
   useEffect(() => {
-    let storedPeerKey: string | null;
-    try {
-      storedPeerKey = window.localStorage.getItem(peerPublicKeyStorageKey);
-    } catch (error) {
-      console.error("Could not read the saved opponent public key", error);
-      toast.error("Could not read the saved opponent public key from this browser.");
-      return;
-    }
-    if (!storedPeerKey) return;
+    setOwnPin(getOwnSharingPin());
+  }, []);
 
+  useEffect(() => {
+    let active = true;
     try {
-      const saved = JSON.parse(storedPeerKey) as { publicKey?: unknown; expiresAt?: unknown };
-      if (
-        typeof saved.publicKey !== "string" ||
-        !saved.publicKey.trim() ||
-        typeof saved.expiresAt !== "number" ||
-        !Number.isFinite(saved.expiresAt)
-      ) {
-        throw new Error("The saved opponent public key is invalid.");
-      }
-      if (saved.expiresAt <= Date.now()) {
-        window.localStorage.removeItem(peerPublicKeyStorageKey);
+      const savedShare = window.localStorage.getItem(receivedShareStorageKey(league));
+      if (!savedShare) {
+        setReceivedFormation(null);
         return;
       }
-      setPeerPublicKey(saved.publicKey);
-      setPeerPublicKeyExpiresAt(saved.expiresAt);
-    } catch (error) {
-      console.error("Could not restore the saved opponent public key", error);
-      toast.error("The saved opponent public key is invalid. Paste it again.");
-      try {
-        window.localStorage.removeItem(peerPublicKeyStorageKey);
-      } catch (removeError) {
-        console.error("Could not clear the invalid opponent public key", removeError);
+      const storedShare = JSON.parse(savedShare) as { encryptedShare?: unknown };
+      if (typeof storedShare.encryptedShare !== "string") {
+        setReceivedFormation(null);
+        return;
       }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (peerPublicKeyExpiresAt === null) return;
-
-    const expireKey = () => {
-      try {
-        window.localStorage.removeItem(peerPublicKeyStorageKey);
-      } catch (error) {
-        console.error("Could not remove the expired opponent public key", error);
-        toast.error("Could not remove the expired opponent public key from this browser.");
-      }
-      setPeerPublicKey("");
-      setPeerPublicKeyExpiresAt(null);
-    };
-    const delay = peerPublicKeyExpiresAt - Date.now();
-    if (delay <= 0) {
-      expireKey();
-      return;
-    }
-
-    const timeoutId = window.setTimeout(expireKey, delay);
-    return () => window.clearTimeout(timeoutId);
-  }, [peerPublicKeyExpiresAt]);
-
-  useEffect(() => {
-    let active = true;
-    getOwnSharingPublicKey()
-      .then((key) => {
-        if (active) setPublicKey(key);
-      })
-      .catch((error: unknown) => {
-        console.error("Could not load the formation-sharing key", error);
-        if (active) toast.error(error instanceof Error ? error.message : "Could not load the sharing key.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    let savedShare: string | null;
-    try {
-      savedShare = window.localStorage.getItem(receivedShareStorageKey(league));
+      const pin = getOwnSharingPin();
+      decryptFormationShare(storedShare.encryptedShare, pin)
+        .then((bundle) => { if (active) setReceivedFormation(bundle); })
+        .catch((error: unknown) => {
+          console.error("Could not restore the saved opponent formation", error);
+          if (active) toast.error("Could not reopen the saved opponent formation. Check your PIN.");
+        });
     } catch (error) {
       console.error("Could not read the saved opponent formation", error);
-      toast.error("Could not read the saved opponent formation from this browser.");
-      return;
+      toast.error("The saved opponent formation is invalid.");
     }
-    if (!savedShare) {
-      setReceivedFormation(null);
-      return;
-    }
-    let storedShare: { encryptedShare?: unknown; trustedPeerPublicKey?: unknown };
-    try {
-      storedShare = JSON.parse(savedShare) as typeof storedShare;
-    } catch (error) {
-      console.error("Could not read the saved opponent formation", error);
-      if (active) toast.error("The saved opponent formation is invalid. Paste the encrypted share again.");
-      return;
-    }
-    if (
-      typeof storedShare.encryptedShare !== "string" ||
-      typeof storedShare.trustedPeerPublicKey !== "string"
-    ) {
-      if (active) setReceivedFormation(null);
-      return;
-    }
-    decryptFormationShare(storedShare.encryptedShare, storedShare.trustedPeerPublicKey)
-      .then((bundle) => {
-        if (active) setReceivedFormation(bundle);
-      })
-      .catch((error: unknown) => {
-        console.error("Could not restore the encrypted opponent formation", error);
-        if (active) toast.error("Could not reopen the saved opponent formation. Check your local key.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [league, publicKey]);
+    return () => { active = false; };
+  }, [league]);
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -162,46 +127,45 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
     }
   };
 
-  const rememberPeerPublicKey = (value: string) => {
-    if (!value.trim()) {
-      try {
-        window.localStorage.removeItem(peerPublicKeyStorageKey);
-        setPeerPublicKeyExpiresAt(null);
-      } catch (error) {
-        console.error("Could not clear the saved opponent public key", error);
-        toast.error("Could not clear the saved opponent public key from this browser.");
-      }
-      return;
-    }
-
-    const expiresAt = Date.now() + peerPublicKeyTtlMs;
+  const pasteOpponentPin = async () => {
     try {
-      window.localStorage.setItem(
-        peerPublicKeyStorageKey,
-        JSON.stringify({ publicKey: value, expiresAt })
-      );
-      setPeerPublicKeyExpiresAt(expiresAt);
+      const text = await navigator.clipboard.readText();
+      const digits = text.replace(/\D/g, "").slice(0, 6);
+      if (!/^\d{6}$/.test(digits)) {
+        toast.error("Clipboard does not contain a 6-digit PIN.");
+        return;
+      }
+      setOpponentPin(Array.from(digits));
+      toast.success("Opponent PIN pasted.");
     } catch (error) {
-      console.error("Could not save the opponent public key", error);
-      toast.error("Could not save the opponent public key in this browser.");
+      console.error("Could not read the opponent PIN from the clipboard", error);
+      toast.error("Clipboard access failed.");
     }
   };
 
-  const forgetPeerPublicKey = () => {
+  const pasteIncomingShare = async () => {
     try {
-      window.localStorage.removeItem(peerPublicKeyStorageKey);
-      setPeerPublicKey("");
-      setPeerPublicKeyExpiresAt(null);
-      toast.success("Saved opponent public key forgotten.");
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        toast.error("The clipboard is empty.");
+        return;
+      }
+      setIncomingShare(text);
+      toast.success("Encrypted formation pasted.");
     } catch (error) {
-      console.error("Could not forget the saved opponent public key", error);
-      toast.error("Could not clear the saved opponent public key from this browser.");
+      console.error("Could not read the encrypted formation from the clipboard", error);
+      toast.error("Clipboard access failed.");
     }
   };
 
   const makeEncryptedShare = async () => {
     if (!lineups) {
       toast.error("Wait for the current formation to finish loading.");
+      return;
+    }
+    const opponentPinText = opponentPin.join("");
+    if (!/^\d{6}$/.test(opponentPinText)) {
+      toast.error("Enter all 6 digits of your opponent's PIN.");
       return;
     }
     setBusy(true);
@@ -211,8 +175,9 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
         lineups,
         ...(league === "DARTSLIVE" ? { part: dartslivePart } : {}),
       });
-      setEncryptedShare(await createFormationShare({ peerPublicKeyText: peerPublicKey, bundle }));
-      toast.success("Encrypted formation ready to copy.");
+      const encryptedFormation = await createFormationShare({ pin: opponentPinText, bundle });
+      setEncryptedShare(encryptedFormation);
+      await copyText(encryptedFormation, "Encrypted formation");
     } catch (error) {
       console.error("Could not encrypt the formation", error);
       toast.error(error instanceof Error ? error.message : "Could not encrypt the formation.");
@@ -224,14 +189,9 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
   const openIncomingShare = async () => {
     setBusy(true);
     try {
-      const bundle = await decryptFormationShare(incomingShare, peerPublicKey);
-      if (bundle.league !== league) {
-        throw new Error("This encrypted formation is for the other league.");
-      }
-      window.localStorage.setItem(
-        receivedShareStorageKey(league),
-        JSON.stringify({ encryptedShare: incomingShare, trustedPeerPublicKey: peerPublicKey })
-      );
+      const bundle = await decryptFormationShare(incomingShare, ownPin);
+      if (bundle.league !== league) throw new Error("This encrypted formation is for the other league.");
+      window.localStorage.setItem(receivedShareStorageKey(league), JSON.stringify({ encryptedShare: incomingShare }));
       setReceivedFormation(bundle);
       toast.success("Opponent formation decrypted and saved on this device.");
     } catch (error) {
@@ -242,144 +202,132 @@ const FormationSharingPanel = ({ league, lineups, onReceivedFormationChange }: F
     }
   };
 
-  const renewKey = async () => {
-    if (!window.confirm("Renewing your key makes previously received shares unreadable. Your opponent must exchange public keys with you again. Continue?")) {
-      return;
-    }
-    setBusy(true);
-    try {
-      const renewedKey = await renewSharingKey();
-      setPublicKey(renewedKey);
-      setReceivedFormation(null);
-      setEncryptedShare("");
-      try {
-        window.localStorage.removeItem(receivedShareStorageKey("DARTSLIVE"));
-        window.localStorage.removeItem(receivedShareStorageKey("PHOENIX"));
-        toast.success("Sharing key renewed. Exchange your new public key with your opponent.");
-      } catch (error) {
-        console.error("Could not clear the old saved opponent formations", error);
-        toast.error("Your key was renewed, but saved encrypted shares could not be cleared.");
-      }
-    } catch (error) {
-      console.error("Could not renew the formation-sharing key", error);
-      toast.error(error instanceof Error ? error.message : "Could not renew the sharing key.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const opponentPinComplete = opponentPin.every((digit) => /^\d$/.test(digit));
 
   return (
     <details className="rounded border border-slate-700 bg-slate-900/60 p-4">
       <summary className="cursor-pointer text-sm font-semibold text-slate-200">
         Securely share formation
       </summary>
-      <div className="mt-4 flex flex-col gap-4 text-xs text-slate-300">
+      <div className="mt-4 flex flex-col gap-4 gap-y-8 text-xs text-slate-300">
         <p className="text-slate-400">
-          Exchange public keys, then copy the encrypted text between devices. Private keys stay in this browser. Verify your opponent’s public key through a trusted channel. The share includes game rules, roster, and current lineup assignments; it is not sent to a server.
+          Exchange 6-digit PINs with your opponent. Formation data stays on your device and is not sent to a server.
         </p>
 
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold text-slate-200">1. Share your public key</h3>
-          <textarea
-            readOnly
-            value={publicKey}
-            aria-label="Your public key"
-            className="min-h-20 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px] text-slate-300"
-            placeholder="Generating your local key…"
-          />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!publicKey} onClick={() => void copyText(publicKey, "Public key")} className="rounded border border-slate-700 px-3 py-2 hover:bg-slate-800 disabled:opacity-50">
-              Copy public key
-            </button>
-            <button type="button" disabled={busy} onClick={() => void renewKey()} className="rounded border border-rose-900 px-3 py-2 text-rose-200 hover:bg-rose-950 disabled:opacity-50">
-              Renew my key
-            </button>
+          <h3 className="font-semibold text-slate-200">1. Share your PIN</h3>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => void copyText(ownPin, "Your PIN")}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") void copyText(ownPin, "Your PIN");
+            }}
+            className="flex h-10 w-36 cursor-pointer items-center justify-between rounded border border-slate-700 bg-slate-950 px-3"
+            aria-label="Copy your 6-digit PIN"
+          >
+            <span className="font-mono text-base tracking-[0.35em] text-slate-100">{ownPin}</span>
+            <FontAwesomeIcon icon={faCopy} className="text-slate-400" />
           </div>
         </section>
 
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold text-slate-200">2. Encrypt your formation for your opponent</h3>
+          <h3 className="font-semibold text-slate-200">2. Enter your opponent&apos;s PIN</h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <PinBoxes value={opponentPin} onChange={setOpponentPin} label="Opponent PIN" />
+            <button
+              type="button"
+              onClick={() => void pasteOpponentPin()}
+              className="flex h-10 items-center gap-2 rounded border border-slate-700 px-3 text-slate-200 hover:bg-slate-800"
+            >
+              <FontAwesomeIcon icon={faPaste} />
+              Paste
+            </button>
+          </div>
+          {opponentPinComplete && (
+            <p className="text-blue-400">PIN entered.</p>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h3 className="font-semibold text-slate-200">3. Create the encrypted formation</h3>
           {league === "DARTSLIVE" && (
-            <label className="flex max-w-48 flex-col gap-1 text-slate-400">
-              Dartslive part to share
-              <select
-                value={dartslivePart}
-                onChange={(event) => setDartslivePart(Number(event.target.value) as 1 | 2 | 3)}
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-2 text-sm text-slate-100"
-              >
-                {[1, 2, 3].map((part) => <option key={part} value={part}>Part {part}</option>)}
-              </select>
-            </label>
+            <div className="flex flex-col gap-2">
+              <span className="text-slate-400">Dartslive part to share</span>
+              <div role="group" aria-label="Dartslive part to share" className="flex gap-2">
+                {[1, 2, 3].map((part) => (
+                  <button
+                    key={part}
+                    type="button"
+                    aria-pressed={dartslivePart === part}
+                    onClick={() => setDartslivePart(part as 1 | 2 | 3)}
+                    className={`h-10 rounded border px-4 font-semibold ${
+                      dartslivePart === part
+                        ? "border-blue-500 bg-blue-950 text-blue-100 ring-1 ring-blue-500"
+                        : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    Part {part}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           <p className="text-slate-400">
-            Every player position in {league === "DARTSLIVE" ? `Part ${dartslivePart}` : "all Phoenix games"} must be filled before encryption.
+            Every player position in {league === "DARTSLIVE" ? `Part ${dartslivePart}` : "all Phoenix games"} must be filled.
           </p>
-          <label htmlFor="opponent-public-key" className="text-slate-400">Paste your opponent’s public key</label>
-          <textarea
-            id="opponent-public-key"
-            value={peerPublicKey}
-            onChange={(event) => {
-              setPeerPublicKey(event.target.value);
-              setPeerPublicKeyExpiresAt(null);
-            }}
-            onBlur={(event) => rememberPeerPublicKey(event.currentTarget.value)}
-            className="min-h-20 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px] text-slate-300"
-            placeholder="Paste the public key they shared with you"
-          />
-          <div className="flex flex-wrap items-center gap-3 text-slate-400">
-            <span>
-              {peerPublicKeyExpiresAt
-                ? `Saved in this browser until ${new Date(peerPublicKeyExpiresAt).toLocaleTimeString()}.`
-                : "This key is saved in this browser for 12 hours when you leave the field."}
-            </span>
-            {(peerPublicKey || peerPublicKeyExpiresAt) && (
-              <button
-                type="button"
-                onClick={forgetPeerPublicKey}
-                className="text-rose-300 underline underline-offset-2"
-              >
-                Forget saved key
-              </button>
-            )}
-          </div>
-          <button type="button" disabled={busy || !publicKey || !peerPublicKey || !lineups} onClick={() => void makeEncryptedShare()} className="self-start rounded border border-sky-800 bg-sky-950 px-3 py-2 text-sky-100 disabled:opacity-50">
+          <button
+            type="button"
+            disabled={busy || !opponentPinComplete || !lineups}
+            onClick={() => void makeEncryptedShare()}
+            className="self-start rounded border border-sky-800 bg-sky-950 px-3 py-2 text-sky-100 disabled:opacity-50"
+          >
             {busy ? "Working…" : "Create encrypted formation"}
           </button>
           {encryptedShare && (
-            <>
-              <textarea
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => void copyText(encryptedShare, "Encrypted formation")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") void copyText(encryptedShare, "Encrypted formation");
+              }}
+              className="flex h-9 max-w-md cursor-pointer items-center gap-2 rounded border border-slate-700 bg-slate-950 px-2"
+              aria-label="Copy encrypted formation"
+            >
+              <input
                 readOnly
                 value={encryptedShare}
                 aria-label="Encrypted formation"
-                className="min-h-28 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px] text-slate-300"
+                className="min-w-0 flex-1 cursor-pointer bg-transparent font-mono text-[10px] text-slate-400 outline-none"
               />
-              <button type="button" onClick={() => void copyText(encryptedShare, "Encrypted formation")} className="self-start rounded border border-slate-700 px-3 py-2 hover:bg-slate-800">
-                Copy encrypted formation
-              </button>
-            </>
+              <FontAwesomeIcon icon={faCopy} className="shrink-0 text-slate-400" />
+            </div>
           )}
         </section>
 
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold text-slate-200">3. Decrypt an opponent’s formation</h3>
-          <p className="text-slate-400">Use the same verified opponent public key you exchanged above to confirm who sent the share.</p>
-          <label htmlFor="incoming-encrypted-formation" className="text-slate-400">Paste the encrypted text they sent you</label>
-          <textarea
-            id="incoming-encrypted-formation"
-            value={incomingShare}
-            onChange={(event) => setIncomingShare(event.target.value)}
-            className="min-h-28 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px] text-slate-300"
-            placeholder="Paste the encrypted formation"
-          />
-          <button type="button" disabled={busy || !incomingShare || !publicKey || !peerPublicKey} onClick={() => void openIncomingShare()} className="self-start rounded border border-sky-800 bg-sky-950 px-3 py-2 text-sky-100 disabled:opacity-50">
+          <h3 className="font-semibold text-slate-200">4. Decrypt an opponent&apos;s formation</h3>
+          <button
+            type="button"
+            onClick={() => void pasteIncomingShare()}
+            className="flex h-9 max-w-md items-center justify-center gap-2 rounded border border-slate-700 bg-slate-950 px-3 text-slate-200 hover:bg-slate-800"
+          >
+            <FontAwesomeIcon icon={faPaste} />
+            Paste encrypted formation
+          </button>
+          <button
+            type="button"
+            disabled={busy || !incomingShare || !ownPin}
+            onClick={() => void openIncomingShare()}
+            className="self-start rounded border border-sky-800 bg-sky-950 px-3 py-2 text-sky-100 disabled:opacity-50"
+          >
             Decrypt and save opponent formation
           </button>
         </section>
 
         {receivedFormation && (
-          <p className="text-emerald-200">
-            Opponent formation is shown beside yours below.
-          </p>
+          <p className="text-emerald-200">Opponent formation is shown beside yours below.</p>
         )}
       </div>
     </details>
